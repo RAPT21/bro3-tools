@@ -7838,6 +7838,24 @@ function escapeXPathExpr(text) {
 	return `concat(${matches.map(esc).join(', ')})`;
 }
 
+// XPathの結果を普通の配列として返すヘルパー
+function xpathList(query, targetDoc = document) {
+	const snap = targetDoc.evaluate(query, targetDoc, null, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
+	const list = [];
+	for (let i = 0; i < snap.snapshotLength; i++) {
+		list.push(snap.snapshotItem(i));
+	}
+	return list;
+/*
+	Usage:
+
+	// 例：取得した要素にjQueryを適用したり、map/filterを使ったりできる
+	xpathList('//a[contains(text(), "次へ")]').forEach(el => {
+		$(el).css('color', 'red');
+	});
+*/
+}
+
 function forInt(num, def = 0) {
 	const parsed = Number.parseInt(num, 10);
 	return Number.isNaN(parsed) ? def : parsed;
