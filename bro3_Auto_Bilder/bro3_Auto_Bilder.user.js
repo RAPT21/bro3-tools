@@ -25,7 +25,7 @@
 // @grant		GM.xmlhttpRequest
 // @grant		GM.log
 // @author		RAPT
-// @version		2026.08.28
+// @version		2026.11.28
 // ==/UserScript==
 
 // 配布サイト
@@ -96,8 +96,9 @@
 // 2026.06.24 大城塞,城壁塔の自動LVUPができていなかった問題を修正
 // 2026.08.28 重装弓兵などサポート外兵種があっても、武器防具LVUPが動作するように修正
 //				このバージョンでは天兵（重装槍兵、重装弓兵、重装騎兵、禁軍兵）はサポートしていません
+// 2026.11.28 市場自動変換、軍費貯蓄が連続実行されないように（60秒以内は実行しないよう対処）
 
-var VERSION = "2026.08.28"; 	// バージョン情報
+var VERSION = "2026.11.28"; 	// バージョン情報
 
 // load jQuery（q$にしているのは Tampermonkey 対策）
 jQuery.noConflict();
@@ -6809,6 +6810,11 @@ debugLog("=== Start ichibaChange ===");
 		return;
 	}
 
+	if (!canExchange()) {
+		// 前回変換実行してから規定時間以内の場合は実行をスキップ
+		return;
+	}
+
 	var RES_NOW = [];
 	RES_NOW["wood"] = parseInt( q$("#wood").val(), 10 );
 	RES_NOW["stone"] = parseInt( q$("#stone").val(), 10 );
@@ -7106,10 +7112,12 @@ function changeResorceToResorceEx(from, tc, to, percent, stock_wood, stock_stone
 	c['x'] = parseInt(x,10);
 	c['y'] = parseInt(y,10);
 
-	q$.post(SERVER_BASE+"/facility/facility.php",c,function(){});
-	if (reload) {
-		var tid=setTimeout(function(){location.reload(false);},INTERVAL);
-	}
+	q$.post(SERVER_BASE+"/facility/facility.php",c,function(){
+		if (reload) {
+			markExchanged();
+			var tid=setTimeout(function(){location.reload(false);},INTERVAL);
+		}
+	});
 }
 function changeResorceToResorce(from, tc, to, percent, stock_wood, stock_stone, stock_iron, stock_rice, x, y) {
 	changeResorceToResorceEx(from, tc, to, percent, stock_wood, stock_stone, stock_iron, stock_rice, x, y, true);
@@ -7121,6 +7129,11 @@ function autoDonate() {
 debugLog("=== Start autoDonate ===");
 
 	if(OPT_KIFU != 1) {
+		return;
+	}
+
+	if (!canExchange()) {
+		// 前回変換実行してから規定時間以内の場合は実行をスキップ
 		return;
 	}
 
@@ -7205,8 +7218,10 @@ function addCouncilPoint(wood, stone, iron, rice, unit) {
 				c['stone'] = stone * unit;
 				c['iron'] = iron * unit;
 				c['rice'] = rice * unit;
-				q$.post(SERVER_BASE+"/council/council_point.php",c,function(){});
-				var tid=setTimeout(function(){location.reload(false);},INTERVAL);
+				q$.post(SERVER_BASE+"/council/council_point.php",c,function(){
+					markExchanged();
+					var tid=setTimeout(function(){location.reload(false);},INTERVAL);
+				});
 			}
 		});
 	}, INTERVAL);
@@ -7866,6 +7881,28 @@ function getReverseMode() {
 function changeReverseMode(value) {
 	GM_setValue(location.hostname + "_reverse_mode" + PGNAME, value);
 }
+
+
+// 変換可否取得
+function canExchange(now = Date.now()) {
+	const STORAGE_KEY = location.hostname + "_exchange_time" + PGNAME;
+	const INTERVAL_MS = 60 * 1000;
+
+	const lastExecuted = GM_getValue(STORAGE_KEY, 0);
+	const elapsed = now - lastExecuted;
+	if (elapsed < INTERVAL_MS) {
+		const remainingSec = Math.ceil((INTERVAL_MS - elapsed) / 1000);
+		console.log(`市場自動変換、軍費貯蓄はクールダウン中です。あと約 ${remainingSec} 秒後に再実行可能。`);
+		return false;
+	}
+
+	return true;
+}
+function markExchanged(now = Date.now()) {
+	const STORAGE_KEY = location.hostname + "_exchange_time" + PGNAME;
+	GM_setValue(STORAGE_KEY, now);
+}
+
 
 //次回完了時刻取得
 function getNextTime(hostname, baseTime) {
