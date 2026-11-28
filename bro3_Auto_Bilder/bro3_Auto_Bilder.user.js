@@ -7749,8 +7749,7 @@ function getDomesticSkill(htmldoc) {
 }
 //常駐モード取得
 function getStayMode() {
-	var result = GM_getValue(location.hostname + "_stay_mode" + PGNAME, true);
-	return result;
+	return GM_getValue(location.hostname + "_stay_mode" + PGNAME, true);
 }
 
 //常駐モード変更
@@ -7761,8 +7760,7 @@ function changeStayMode(value) {
 
 //巡回モード取得
 function getReverseMode() {
-	var result = GM_getValue(location.hostname + "_reverse_mode" + PGNAME, false);
-	return result;
+	return GM_getValue(location.hostname + "_reverse_mode" + PGNAME, false);
 }
 
 //巡回モード変更
@@ -7819,42 +7817,30 @@ function getNextTime(hostname, baseTime) {
 	return nextTime;
 }
 
-function xpath(query,targetDoc) {
-	return document.evaluate(query, targetDoc, null,XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
+// MARK: - ヘルパー関数
+
+function xpath(query, targetDoc = document) {
+	return targetDoc.evaluate(query, targetDoc, null, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
 }
 
 function escapeXPathExpr(text) {
-	var matches = text.match(/[^"]+|"/g);
-
-	function esc(t) {
-		return t == '"' ? ('\'' + t + '\'') : ('"' + t + '"');
-	}
-
-	if (matches) {
-		if (matches.length == 1) {
-			return esc(matches[0]);
-		}
-		else {
-			var results = [];
-			for (var i = 0; i < matches.length; i ++) {
-				results.push(esc(matches[i]));
-			}
-			return 'concat(' + results.join(', ') + ')';
-		}
-	}
-	else {
+	const matches = text.match(/[^"]+|"/g);
+	if (!matches) {
 		return '""';
 	}
+
+	const esc = t => (t === '"' ? `'"'` : `"${t}"`);
+
+	if (matches.length === 1) {
+		return esc(matches[0]);
+	}
+
+	return `concat(${matches.map(esc).join(', ')})`;
 }
 
-function forInt(num,def){
-//	console.log(num + " : " + def);
-	if (def == undefined) { 	def = 0;	}
-	if (isNaN(parseInt(num,10))) {
-		return def;
-	} else {
-		return parseInt(num,10);
-	}
+function forInt(num, def = 0) {
+	const parsed = Number.parseInt(num, 10);
+	return Number.isNaN(parsed) ? def : parsed;
 }
 
 function getSessionId() {
@@ -7863,17 +7849,17 @@ function getSessionId() {
 
 // source: http://stackoverflow.com/questions/10687746/getcookie-returns-null
 function getCookie(name) {
-	var nameEQ = name + "=";
-	var ca = document.cookie.split(';');
-	for(var i=0;i < ca.length;i++) {
-		var c = ca[i];
-		while (c.charAt(0)==' ') c = c.substring(1,c.length);
-		if (c.indexOf(nameEQ) == 0) return c.substring(nameEQ.length,c.length);
+	const nameEQ = `${name}=`;
+	for (const item of document.cookie.split(';')) {
+		const c = item.trimStart();
+		if (c.startsWith(nameEQ)) {
+			return c.slice(nameEQ.length);
+		}
 	}
 	return null;
 }
 
 // for debug print object
-function po(obj, ext = "") {
-	console.log(ext + JSON.stringify(obj, null, '\t'));
+function po(obj, ext = '') {
+	console.log(`${ext}${JSON.stringify(obj, null, '\t')}`);
 }
