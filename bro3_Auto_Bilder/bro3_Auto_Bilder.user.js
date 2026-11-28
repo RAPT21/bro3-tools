@@ -2479,7 +2479,7 @@ function createFacilityEx(x, y, f, lv, area, canSkip = false){
 			else if (f == Enkun    && area[i].name.match(/^(遠征訓練所)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == OnoHeisha && area[i].name.match(/^(斧兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == SouHeisha && area[i].name.match(/^(双兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
-			else if (f == SouHeisha && area[i].name.match(/^(錘兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
+			else if (f == SuiHeisha && area[i].name.match(/^(錘兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == DaiSouko && area[i].name.match(/^(大倉庫)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			break;
 		}
