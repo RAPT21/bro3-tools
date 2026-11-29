@@ -4448,12 +4448,8 @@ function addInifacHtml(vId) {
 		td001.style.verticalAlign = "top";
 		td001.style.width = "auto";
 
-		td001.appendChild(Build_Box);
-
-		// 本拠地かどうか
-		if (vId == villages[0][IDX_XY]) {
-			td001.appendChild(Market_Box);
-		}
+		td001.appendChild(Build_Box);  // 自動建築
+		td001.appendChild(Remove_Box); // 自動削除
 
 
 	var td002 = d.createElement("td");	// 右枠
@@ -4464,10 +4460,13 @@ function addInifacHtml(vId) {
 		td002.appendChild(Field_Box);		// 糧村化設定
 		td002.appendChild(SDorm_Box);		// 宿舎化
 		td002.appendChild(Waterwheel_Box);	// 資源村
+		td002.appendChild(Contribution_Box); // 軍費貯蓄
+		td002.appendChild(Storage_Box);		// 残す資源量
 
-		td002.appendChild(Contribution_Box);
-		td002.appendChild(Storage_Box);
-		td002.appendChild(Remove_Box); // 2015.05.10
+		// 本拠地のみ
+		if (vId == villages[0][IDX_XY]) {
+			td002.appendChild(Market_Box);
+		}
 
 	//	レイアウト
 
