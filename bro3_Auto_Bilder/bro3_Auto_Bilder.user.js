@@ -4461,28 +4461,13 @@ function addInifacHtml(vId) {
 		td002.style.paddingLeft = "4px";
 		td002.style.width = "Auto";
 
-
 		td002.appendChild(Field_Box);		// 糧村化設定
 		td002.appendChild(SDorm_Box);		// 宿舎化
 		td002.appendChild(Waterwheel_Box);	// 資源村
 
-
 		td002.appendChild(Contribution_Box);
 		td002.appendChild(Storage_Box);
 		td002.appendChild(Remove_Box); // 2015.05.10
-
-	// 中段
-	var tbl010 = d.createElement("table");
-		tbl010.style.border = "solid 0px red";
-
-	var tr010 = d.createElement("tr");
-		tr010.style.verticalAlign = "top";
-
-	var td011 = d.createElement("td");
-
-	var td012 = d.createElement("td");
-
-	var td013 = d.createElement("td");
 
 	//	レイアウト
 
@@ -4490,12 +4475,6 @@ function addInifacHtml(vId) {
 		tbl000.appendChild(tr000);
 		tr000.appendChild(td001);
 		tr000.appendChild(td002);
-
-	ABfacContainer.appendChild(tbl010);
-		tbl010.appendChild(tr010);
-		tr010.appendChild(td011);
-		tr010.appendChild(td012);
-		tr010.appendChild(td013);
 
 	ABfacContainer.appendChild(Soldier_Box);
 	ABfacContainer.appendChild(Blacksmith_Box);
