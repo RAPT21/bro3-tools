@@ -97,6 +97,9 @@
 // 2026.08.28 重装弓兵などサポート外兵種があっても、武器防具LVUPが動作するように修正
 //				このバージョンでは天兵（重装槍兵、重装弓兵、重装騎兵、禁軍兵）はサポートしていません
 // 2026.11.28 市場自動変換、軍費貯蓄が連続実行されないように（60秒以内は実行しないよう対処）
+// 自動内政スキル発動機能を削除
+// 未参照関数、変数を削除
+// バグ修正（過去ログ削除・造兵判定・錘兵舎LVUP・市場LV降順ソート処理）
 
 var VERSION = "2026.11.28"; 	// バージョン情報
 
@@ -122,8 +125,6 @@ var COLOR_FRAME = "#333333";	// 枠背景色
 var COLOR_BASE	= "#654634";	// 拠点リンク色
 var COLOR_TITLE = "#FFCC00";	// 各BOXタイトル背景色
 var COLOR_BACK	= "#FFF2BB";	// 各BOX背景色
-
-var DomesticFlg = false;
 
 // 造兵用
 //				   1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
@@ -185,8 +186,6 @@ var VS_DESTROY_ING	 = 4;
 var VS_DESTROY_COMP  = 5;
 
 // @@ ADD 2011.09.28 @@
-var LOAD_ROUND_TIME_10 = 10;
-var LOAD_ROUND_TIME_20 = 20;
 var LOAD_ROUND_TIME_30 = 30;
 var LOAD_ROUND_TIME_40 = 40;
 var LOAD_ROUND_TIME_50 = 50;
@@ -204,13 +203,6 @@ var LOAD_ROUND_TIME_160 = 160;
 var LOAD_ROUND_TIME_170 = 170;
 var LOAD_ROUND_TIME_180 = 180;
 
-//グローバル変数
-var MOUSE_DRAGGING = false;
-var MOUSE_OFFSET_X;
-var MOUSE_OFFSET_Y;
-var MOUSE_DRAGGING_WINDOW = 0;
-var ALERT_TIME;
-
 // @@ ADD 2011.05.14 @@
 var OPT_MAX_WOOD = 0;			// 木の最大保持量
 var OPT_MAX_STONE = 0;			// 石の最大保持量
@@ -224,23 +216,17 @@ var RICE = 104; 				//糧の内部コード
 var OPT_KATEMURA	= 0;	 // 自動糧村化オプション
 var OPT_SHUKUSHA	= 0;	 // 宿舎
 var OPT_DAISHUKUSHA	= 0;	 // 大宿舎
-var OPT_DORM		= 0;	 // 自動宿舎村化オプション			2013.12.26
 var OPT_1111Q1MURA	= 0;	 // ★4(1-1-1-1)資源
 var OPT_1111Q2MURA	= 0;	 // ★4(1-1-1-1)資源+大倉庫5+畑7+銅雀台
 var OPT_S9YOUSAI 	= 0;	 // フラット遠訓
 
 var OPT_REMOVE = 0; // 施設削除オプション 2015.05.10
 
-//内政用 by nottisan
-//								  1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 3 3 3 3 3 3 3 3 3 3 4
-//				1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0
-var OPT_DOME = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 var OPT_BLD = "AC";
 var OPT_SorH = "DD";
 var OPT_MAX = 3;
 var OPT_MAXLV = 6;
 var OPT_ROUND_TIME1 = 180;	// 巡回時間(sec)
-var OPT_ROUND_TIME2 = 10;	// 巡回時間(sec)
 var Reload_Flg = 0;
 var OPT_BUILD_VID;
 
@@ -284,8 +270,6 @@ var TYPE_CONSTRUCTION = "C"; //建設
 var TYPE_MARCH = "M"; //行軍
 var TYPE_DOMESTIC = "D"; //内政
 var TYPE_FACILITY = "F"; //施設
-
-var TYPE_DELETE = "B"; //建設
 
 var OPT_CHKBOX_AVC = 0;
 //						拠 木 石 鉄 畑 倉 雀 武 防 練 槍 弓 騎 宿 車 市 訓 水 工 研 大 遠 見 斧 双 錘 大
@@ -371,33 +355,7 @@ var FACLINK = SERVER_SCHEME+"SITE/facility/facility.php?x=urlX&y=urlY";
 var LANDLINK = SERVER_SCHEME+"SITE/land.php?x=urlX&y=urlY";
 var SETTLELINK = SERVER_SCHEME+"SITE/facility/select_type.php?x=urlX&y=urlY&mode=build&type=fID";
 
-var VillageData = new Array();
-var OPT_VILLAGE = new Array();
-
 var isMixi = true;
-
-// ＠＠　ここから　＠＠
-var DASkill = [ "■■■■",
-				"伐採知識","伐採技術","弓兵増強",
-				"石切知識","石切技術","槍兵増強",
-				"製鉄知識","製鉄技術","騎兵増強",
-				"食糧知識","食糧技術",
-				"農林知識","農林技術",
-				"加工知識","加工技術",
-				"富国","富国論","富国強兵",
-				"豊穣","美玉歌舞",
-				"恵風","人選眼力",
-				"呉の治世","王佐の才",
-				"練兵訓練","練兵修練",//25,26 removed @2016.12.30
-				"兵舎訓練","兵舎修練",//27,28 removed @2016.12.30
-				"弓兵訓練","弓兵修練",//29,30 removed @2016.12.30
-				"厩舎訓練","厩舎修練",//31,32 removed @2016.12.30
-				"兵器訓練","兵器修練",//33,34 removed @2016.12.30
-				"強兵の檄文","攻城の檄文",//35,36 removed @2016.12.30
-				"豊潤祈祷",//37
-				"食糧革命","陳留王政"//38,39
-];
-// ＠＠　ここまで　＠＠
 
 // 屯田機能用
 var URL_PARAM = {};
@@ -405,8 +363,6 @@ var URL_PARAM = {};
 // 市場変換用
 var ShopURL = "";
 var ShopFlg = false;
-
-var DBG_Flg = false;
 
 //Main
 (function(){
@@ -500,11 +456,13 @@ var DBG_Flg = false;
 
 		// 拠点にチェックがある場合建設処理を行う
 		if (tChk1){
-			Auto_Domestic();			// 自動内政処理 by nottisan
-		} else {
-			ichibaChange(vId);			// 市場処理
-			autoDonate();				// 自動寄付処理
+			setVillageFacility();		// 拠点建築チェック
+			getSoldier();				// 自動造兵処理
+			autoLvup(); 				// 自動武器・防具強化
 		}
+		ichibaChange(vId);			// 市場処理
+		autoDonate();				// 自動寄付処理
+
 		// 研究所情報取得
 		var area = new Array();
 		area = get_area();
@@ -627,11 +585,6 @@ function initUrlParams() {
 			URL_PARAM[key] = '';
 			if( param.length == 3 && typeof data == 'string') {
 				URL_PARAM[key] = decodeURIComponent(data);
-
-				// session id
-				if (key.toLowerCase() == 'ssid') {
-					SID = key + '=' +data;
-				}
 			}
 		}
 	}
@@ -904,7 +857,6 @@ function getAddingVillage(htmldoc) {
 	}
 
 	if(htmldoc == document.body) {
-//		addLink();
 		addLink2();
 	}
 
@@ -930,47 +882,6 @@ function getAddingVillage(htmldoc) {
 			return 0;});
 
 		csaveData(HOST+"ReserveList", lists, true, true );
-	}
-
-	function addLink() {
-
-		//id="tMenu"にLinkを挿入
-		var tMenu = document.evaluate('//*[@id="tMenu"]',
-			htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-		if (tMenu.snapshotLength == 0) return;
-
-		//村作成予約
-		var villageLink = document.createElement("a");
-		villageLink.id = "village";
-		villageLink.href = "javascript:void(0);";
-		villageLink.innerHTML = "村建設予約";
-		villageLink.addEventListener("click", function() {addReserveVillages(220);}, true);
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//砦作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "fort";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "砦建設予約";
-		fortLink.addEventListener("click", function() {addReserveVillages(222);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		//城壁塔作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "塔建設予約";
-		fortLink.addEventListener("click", function() {addReserveVillages(252);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		//要塞作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "要塞建設予約";
-		fortLink.addEventListener("click", function() {addReserveVillages(251);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
 	}
 
 	function addLink2() {
@@ -1094,124 +1005,6 @@ function getAddingVillage(htmldoc) {
 
 		for(var i=0 ; i<lists.length ; i++) {
 			if(lists[i].x == x && lists[i].y == y ) {
-				return;
-			}
-		}
-		lists.push({"x":x, "y":y, "time":ntime, "kind":kind, "status":status });
-		lists.sort( function(a,b){
-			if(a.time > b.time) return 1;
-			if(a.time < b.time) return -1;
-			return 0;});
-
-		csaveData(HOST+"ReserveList", lists, true, true );
-
-		return 0;
-	}
-
-}
-
-//拠点画面で建設予約受付
-function addLinkTondenVillage() {
-
-	q$("span[class=xy]").text().match(/([-]*\d+),([-]*\d+)/);
-	var x = RegExp.$1;
-	var y = RegExp.$2;
-
-	addLink();
-
-	function addLink() {
-
-		//id="tMenu"にLinkを挿入
-		var tMenu = document.evaluate('//div[@class="status village-bottom"]',
-			document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-		if (tMenu.snapshotLength == 0) return;
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = " 建設予約  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//村作成予約
-		var villageLink = document.createElement("a");
-		villageLink.id = "village";
-		villageLink.href = "javascript:void(0);";
-		villageLink.innerHTML = "村";
-		villageLink.addEventListener("click", function() {addReserveVillages(220);}, true);
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = "  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//砦作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "fort";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "砦";
-		fortLink.addEventListener("click", function() {addReserveVillages(222);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = "  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//城壁塔作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "塔";
-		fortLink.addEventListener("click", function() {addReserveVillages(252);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = "  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//要塞作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "塞";
-		fortLink.addEventListener("click", function() {addReserveVillages(251);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-	}
-
-	function addReserveVillages(kind) {
-		url = location;
-		var flgAdd = addList2(kind, 1, x, y);
-		var msg = "";
-		if (flgAdd == 0){
-			msg += "(" + x + "," + y + ")への、";
-				  if(kind == 220){msg += "村建設予約";
-			}else if(kind == 222){msg += "砦建設予約";
-			}else if(kind == 252){msg += "城壁塔建設予約";
-			}else if(kind == 251){msg += "要塞建設予約";
-			}
-			msg += "を受け付けました。";
-		} else {
-			msg += "(" + x + "," + y + ")には、すでに建設予約があります。";
-		}
-		alert(msg);
-		if ( getStayMode() ) {
-			closeIniBilderBox();
-			openIniBilderBox();
-		}
-	}
-
-	function addList2(kind, status, x, y) //kind=220:村予約 222:砦予約 252:塔予約
-	{
-		var lists = cloadData(HOST+"ReserveList", "[]", true, true);
-
-		var dt = new Date();
-		var ntime = dt.getFullYear() + "-" +
-			(dt.getMonth()+101).toString().substr(-2) + "-" +
-			(dt.getDate()+100).toString().substr(-2) + " " +
-			(dt.getHours()+100).toString().substr(-2)  + ":" +
-			(dt.getMinutes()+100).toString().substr(-2)  + ":" +
-			(dt.getSeconds()+100).toString().substr(-2);
-
-		for(var i=0 ; i<lists.length ; i++) {
-			if(lists[i].x == x && lists[i].y == y && (lists[i].status == VS_BUILD_FAIL || lists[i].status == VS_BUILD_RESERVE)) {
 				return;
 			}
 		}
@@ -2822,12 +2615,7 @@ function forwardNextVillage(){
 			}
 		}
 	}
-debugLog("nTime:" + nTime / 1000 + "sec  RoundTime:" + (roundTime / 1000) + "sec  forwardNextVillage:" + vcURL + " " + roundTime);
-}
-
-//比較する関数
-function cmp_time(a,b){
-	if(a.xy > b.xy){return 1;} else {return -1;}
+	debugLog("nTime:" + nTime / 1000 + "sec  RoundTime:" + (roundTime / 1000) + "sec  forwardNextVillage:" + vcURL + " " + roundTime);
 }
 
 // 次拠点URL取得
@@ -2897,9 +2685,6 @@ function cmp_lv(a,b){
 	return a.lv - b.lv;
 }
 
-function cmp_lv2(a,b){
-	return b.lv - a.lv;
-}
 //拠点IDの取得
 function getVillageID(vId){
 	var villages = loadVillages(HOST+PGNAME);
@@ -3091,8 +2876,6 @@ function clearInifacBox(isClearRemoveBox = true) {
 	var checkbox = $a('//input[@id="OPT_SHUKUSHA"]');	checkbox[0].checked = false; // 宿舎
 	var checkbox = $a('//input[@id="OPT_DAISHUKUSHA"]');checkbox[0].checked = false; // 大宿舎
 	clearWaterwheelBox(); // 資源村オプション
-	// 宿舎村オプション
-	var checkbox = $a('//input[@id="OPT_DORM"]');		checkbox[0].checked = false; // 宿舎村化 2013.12.26
 	// 自動造兵
 	var checkbox = $a('//input[@id="OPT_BLD_SOL"]');	checkbox[0].checked = false;
 	// 自動武器・防具強化
@@ -3536,7 +3319,7 @@ function addIniBilderHtml() {
 	// 変換用市場表示
 	var shoplist = cloadData(HOST+"ShopList","[]",true,true);
 	if (shoplist.length != 0) {
-		shoplist.sort( function(a,b) { return parseInt(b[1],10) - parseInt(a[1],10);}); // 2015.05.23
+		shoplist.sort( function(a,b) { return parseInt(b.lv,10) - parseInt(a.lv,10);}); // 2015.05.23
 		var villages = loadVillages(HOST+PGNAME);
 		var nextIndex = -1;
 		for(var i=0; i<villages.length;i++){
@@ -3647,48 +3430,23 @@ function addIniBilderHtml() {
 				for (var j = actions.length -1; j > -1; j--) {
 					var actionDiv = createActionDiv(actions[j], nowTime, villages[i][IDX_XY], location.hostname);
 					if (!actionDiv) continue;
+
 					// 完了済みフラグのチェック
 					var actionTime = new Date(actions[j][IDX2_TIME]);
 					if (actionTime < nowTime) {
 						cntOldData += 1;		// 過去ログ件数カウント
+
 						if (cntOldData <= 5) {
 							// 過去ログ５件分は表示
-							actionDiv = createActionDiv(actions[j], nowTime, villages[i][IDX_XY], location.hostname);
 							actionsTd.appendChild(actionDiv);
 						} else {
-							// それ以外は削除
+							// 6件目以降の過去ログは削除
 							var key = location.hostname + DELIMIT1 + villages[i][IDX_XY] + DELIMIT1 + actions[j][IDX2_TIME];
-							var hosts = getTargetHosts();
-							for (var ii = 0; ii < hosts.length; ii++) {
-								var villages = loadVillages(hosts[ii] + PGNAME);
-								var exists = false;
-								villageLoop:
-								for (var i = 0; i < villages.length; i++) {
-									for (var j = 0; j < villages[i][IDX_ACTIONS].length; j++) {
-										var action = villages[i][IDX_ACTIONS][j];
-										var curKey = hosts[ii] + DELIMIT1 + villages[i][IDX_XY] + DELIMIT1 + action[IDX2_TIME];
-										if (key == curKey) {
-											exists = true;
-											villages[i][IDX_ACTIONS].splice(j, 1);
-											break villageLoop;
-										}
-									}
-								}
-
-								//見つかったら更新
-								if (exists) {
-									saveVillages(hosts[ii] + PGNAME, villages);
-									if ( getStayMode() ) {
-										closeIniBilderBox();
-										openIniBilderBox();
-									}
-									return;
-								}
-							}
+							deleteAction(key);
+							return;
 						}
 					} else {
 						// 現行ログの追加
-						actionDiv = createActionDiv(actions[j], nowTime, villages[i][IDX_XY], location.hostname);
 						actionsTd.appendChild(actionDiv);
 					}
 				}
@@ -3834,10 +3592,6 @@ function addIniBilderHtml() {
 }
 
 // 拠点巡回読込
-function loadAVCBox(){
-	OPT_CHKBOX_AVC = parseInt(GM_getValue(HOST+PGNAME+"AVC", ""),10);
-}
-
 function loadAVCBox2(tVID){
 	OPT_CHKBOX_AVC = GM_getValue(HOST+PGNAME+"OPT_CHKBOX_AVC_" + tVID, true);
 	return OPT_CHKBOX_AVC;
@@ -3847,32 +3601,6 @@ function loadAVCBox2(tVID){
 function loadRoundTime() {
 	OPT_ROUND_TIME1 = GM_getValue(HOST+PGNAME+"OPT_ROUND_TIME1", LOAD_ROUND_TIME_180);
 	return OPT_ROUND_TIME1;
-}
-
-//数値を3ケタ区切りにする関数
-function SetPrice(price){
-	var num = new String(price).replace(/,/g, "");
-	while(num != (num = num.replace(/^(-?\d+)(\d{3})/, "$1,$2")));
-	return num;
-}
-
-// 拠点巡回保存
-function saveAVCBox(){
-	OPT_CHKBOX_AVC = cgetCheckBoxValue($("OPT_CHKBOX_AVC"));
-	GM_setValue(HOST+PGNAME+"AVC", OPT_CHKBOX_AVC);
-}
-function saveAVCBox2(tVID,flg){
-	GM_setValue(HOST+PGNAME+"AVC"+"_"+tVID, flg);
-
-	tidMain=setTimeout(function(){location.reload(false);},INTERVAL);
-}
-
-//施設建設必要資源読込
-function loadFacility(){
-}
-
-//施設建設必要資源保存
-function saveFacility(f){
 }
 
 //ステイタス取得HTML追加
@@ -3972,7 +3700,6 @@ function addInifacHtml(vId) {
 	var td11 = d.createElement("td");
 		td11.style.padding = "1px";
 		td11.colSpan = "3";
-		//td11.appendChild( createRadioBtn ( 'AC', '自動建築' ) );
 		ccreateCaptionText(td11, "dummy", "■ 自動建築", 0 );
 
 	var tr111 = d.createElement("tr");
@@ -4133,93 +3860,6 @@ function addInifacHtml(vId) {
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 23, " 斧兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 24, " 双兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 25, " 錘兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
-
-	// ===== 内政設定 =====
-	var Domestic_Box = d.createElement("table");
-		Domestic_Box.style.border = "solid 2px black";
-		Domestic_Box.style.margin = "0px 4px 4px 0px";
-		Domestic_Box.style.width = "100%";
-
-	var tr1 = d.createElement("tr");
-	var td1 = d.createElement("td");
-		td1.colSpan = 5;
-		td1.style.backgroundColor = COLOR_TITLE;
-		ccreateCaptionText(td1, "dummy", "■ 自動内政設定", 0 );
-
-	var tr2 = d.createElement("tr");
-		tr2.style.backgroundColor = COLOR_BACK;
-		tr2.style.border = "solid 1px black";
-
-	var td21 = d.createElement("td");
-		td21.style.padding = "2px";
-		td21.style.verticalAlign = "top";
-
-	var td22 = d.createElement("td");
-		td22.style.padding = "2px";
-		td22.style.verticalAlign = "top";
-
-	var td23 = d.createElement("td");
-		td23.style.padding = "2px";
-		td23.style.verticalAlign = "top";
-
-	var td24 = d.createElement("td");
-		td24.style.padding = "2px";
-		td24.style.verticalAlign = "top";
-
-	var td25 = d.createElement("td");
-		td25.style.padding = "2px";
-		td25.style.verticalAlign = "top";
-
-	Domestic_Box.appendChild(tr1);
-	tr1.appendChild(td1);
-	Domestic_Box.appendChild(tr2);
-	tr2.appendChild(td21);
-	tr2.appendChild(td22);
-	tr2.appendChild(td23);
-	tr2.appendChild(td24);
-	tr2.appendChild(td25);
-
-//	ABfacContainer.appendChild(Domestic_Box);
-
-	ccreateCheckBox(td21, "OPT_DOME1" , OPT_DOME[1] , " " + DASkill[1]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[1]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME2" , OPT_DOME[2] , " " + DASkill[2]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[2]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME16", OPT_DOME[16], " " + DASkill[16] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[16]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME12", OPT_DOME[12], " " + DASkill[12] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[12] + "）を発動します。", 0);
-	ccreateCheckBox(td25, "OPT_DOME13", OPT_DOME[13], " " + DASkill[13] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[13] + "）を発動します。", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME4" , OPT_DOME[4] , " " + DASkill[4]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[4]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME5" , OPT_DOME[5] , " " + DASkill[5]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[5]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME17", OPT_DOME[17], " " + DASkill[17] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[17]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME14", OPT_DOME[14], " " + DASkill[14] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[14] + "）を発動します。", 0);
-	ccreateCheckBox(td25, "OPT_DOME15", OPT_DOME[15], " " + DASkill[15] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[15] + "）を発動します。", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME7" , OPT_DOME[7] , " " + DASkill[7]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[7]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME8" , OPT_DOME[8] , " " + DASkill[8]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[8]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME18", OPT_DOME[18], " " + DASkill[18] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[18]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME19", OPT_DOME[19], " " + DASkill[19], "この都市に来たら、自動的に内政スキル（" + DASkill[19] + "）を発動します。", 0);
-	ccreateCheckBox(td25, "OPT_DOME20", OPT_DOME[20], " " + DASkill[20], "この都市に来たら、自動的に内政スキル（" + DASkill[20] + "）を発動します。", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME10", OPT_DOME[10], " " + DASkill[10], "この都市に来たら、自動的に内政スキル（" + DASkill[10]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME11", OPT_DOME[11], " " + DASkill[11], "この都市に来たら、自動的に内政スキル（" + DASkill[11] + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME38", OPT_DOME[38], " " + DASkill[38], "この都市に来たら、自動的に内政スキル（" + DASkill[38] + "）を発動します。", 0);
-		ccreateText(td24, "Dummy" , "　", 0);
-		ccreateText(td25, "Dummy" , "　", 0);
-
-		ccreateText(td21, "Dummy" , "　", 0);
-	ccreateCheckBox(td23, "OPT_DOME6",	OPT_DOME[6],  " " + DASkill[6], "この都市に来たら、自動的に内政スキル（" + DASkill[6]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME3",	OPT_DOME[3],  " " + DASkill[3], "この都市に来たら、自動的に内政スキル（" + DASkill[3]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME9",	OPT_DOME[9],  " " + DASkill[9], "この都市に来たら、自動的に内政スキル（" + DASkill[9]  + "）を発動します。", 0);
-		ccreateText(td25, "Dummy" , "　", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME37", OPT_DOME[37], " " + DASkill[37], "この都市に来たら、自動的に内政スキル（" + DASkill[37]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME21", OPT_DOME[21], " " + DASkill[21], "この都市に来たら、自動的に内政スキル（" + DASkill[21]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME22", OPT_DOME[22], " " + DASkill[22], "この都市に来たら、自動的に内政スキル（" + DASkill[22]  + "）を発動します。", 0);
-		ccreateText(td24, "Dummy" , "　", 0);
-		ccreateText(td25, "Dummy" , "　", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME23", OPT_DOME[23], " " + DASkill[23], "この都市に来たら、自動的に内政スキル（" + DASkill[23]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME24", OPT_DOME[24], " " + DASkill[24], "この都市に来たら、自動的に内政スキル（" + DASkill[24]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME39", OPT_DOME[39], " " + DASkill[39], "この都市に来たら、自動的に内政スキル（" + DASkill[39]  + "）を発動します。", 0);
 
 	// ===== 糧変換設定 =====
 
@@ -4757,69 +4397,6 @@ function addInifacHtml(vId) {
 	var btn = ccreateButton(tda15, "初期化", "残す資源量の設定内容を消去します。", function() {clearInitRemainingRes();},54,0);
 	q$(btn).before("　　");
 
-	// ===== 宿舎村設定 ===== 2013.12.26
-	var dorm_Box = d.createElement("table");
-		dorm_Box.style.margin = "0px 4px 4px 0px";
-		dorm_Box.style.border ="solid 2px black";
-		dorm_Box.style.width = "100%";
-		dorm_Box.style.display = "none";
-
-	var trc10 = d.createElement("tr");
-		trc10.style.border = "solid 1px black";
-		trc10.style.backgroundColor =COLOR_TITLE;
-
-	var tdc10 = d.createElement("td");
-		tdc10.style.padding = "1px";
-		ccreateCheckBox(tdc10,"OPT_DORM", OPT_DORM, " 宿舎村化", "この都市を宿舎村にする。平地に宿舎・倉庫・鍛冶場を建てる。",0);
-
-	var trc11 = d.createElement("tr");
-		trc11.style.border = "solid 1px black";
-		trc11.style.backgroundColor =COLOR_BACK;
-
-	var tdc11 = d.createElement("td");
-		tdc11.style.padding = "3px";
-		tdc11.style.verticalAlign = "top";
-
-	ccreateText(tdc11, "dummy", "宿舎村を建設します。", 0 );
-	ccreateText(tdc11, "dummy", "練兵所Lv3がある場合は鍛冶場を建設します。", 0 );
-
-	dorm_Box.appendChild(trc10);
-	dorm_Box.appendChild(trc11);
-	trc10.appendChild(tdc10);
-	trc11.appendChild(tdc11);
-
-	// ===== チュートリアル設定 =====
-
-	var tut_Box = d.createElement("table");
-		tut_Box.style.margin = "0px 4px 4px 0px";
-		tut_Box.style.border ="solid 2px black";
-		tut_Box.style.width = "100%";
-		tut_Box.style.display = "none";
-
-	var trb10 = d.createElement("tr");
-		trb10.style.border = "solid 1px black";
-		trb10.style.backgroundColor =COLOR_TITLE;
-
-	var tdb10 = d.createElement("td");
-		tdb10.style.padding = "1px";
-		tdb10.appendChild( createRadioBtn ( 'TU', '自動チュートリアル' ) );
-
-	var trb11 = d.createElement("tr");
-		trb11.style.border = "solid 1px black";
-		trb11.style.backgroundColor =COLOR_BACK;
-
-	var tdb11 = d.createElement("td");
-		tdb11.style.padding = "3px";
-		tdb11.style.verticalAlign = "top";
-
-	ccreateText(tdb11, "dummy", "チュートリアルを完遂します。", 0 );
-	ccreateText(tdb11, "dummy", "最初に武将の出兵・ステータス割振り。内政武将の設定をお願いします。", 0 );
-
-	tut_Box.appendChild(trb10);
-	tut_Box.appendChild(trb11);
-	trb10.appendChild(tdb10);
-	trb11.appendChild(tdb11);
-
 	// ===== 確認 ====
 
 	var Operation_Box = d.createElement("table");
@@ -4875,13 +4452,6 @@ function addInifacHtml(vId) {
 
 		// 本拠地かどうか
 		if (vId == villages[0][IDX_XY]) {
-			td001.appendChild(tut_Box); 				// 2013.12.18
-		}
-
-		td001.appendChild(Domestic_Box);
-
-		// 本拠地かどうか
-		if (vId == villages[0][IDX_XY]) {
 			td001.appendChild(Market_Box);
 		}
 
@@ -4895,7 +4465,6 @@ function addInifacHtml(vId) {
 		td002.appendChild(Field_Box);		// 糧村化設定
 		td002.appendChild(SDorm_Box);		// 宿舎化
 		td002.appendChild(Waterwheel_Box);	// 資源村
-		td002.appendChild(dorm_Box);		// 宿舎村化設定 2013.12.26
 
 
 		td002.appendChild(Contribution_Box);
@@ -4932,25 +4501,6 @@ function addInifacHtml(vId) {
 	ABfacContainer.appendChild(Blacksmith_Box);
 	ABfacContainer.appendChild(Operation_Box);
 
-}
-
-// ラジオボタン生成 @@@@ add 2011.09.06
-function createRadioBtn ( value, txt ) {
-	var radioLabel = document.createElement('label');
-	radioLabel.style.display = 'inline-block';
-	radioLabel.style.margin = '0 5px 0 0';
-	radioLabel.style.padding = '0px';
-	radioLabel.addEventListener ( 'click', function(){ OPT_BLD = value;}, true );
-	var radioLabelText = document.createTextNode(" " + txt);
-	var radioButton = document.createElement('input');
-	radioButton.type = 'radio';
-	radioButton.name = 'tweetOpt';
-	radioButton.value = value;
-	radioButton.style.verticalAlign = "top";
-	if ( OPT_BLD == value ) radioButton.checked = true;
-	radioLabel.appendChild( radioButton );
-	radioLabel.appendChild( radioLabelText );
-	return radioLabel;
 }
 
 //拠点単位の設定の保存（XY MAX_LV CheckData)
@@ -5082,7 +4632,6 @@ function SaveInifacBox(vId){
 		}
 	}
 	strSave += cgetCheckBoxValue($("OPT_BKBG_CHK")) + DELIMIT2; 		//自動武器・防具強化するかのフラグ
-	strSave += cgetCheckBoxValue($("OPT_DORM")) + DELIMIT2; 		// 宿舎村 2013.12.26
 
 	// 自動削除 2015.05.10
 	strSave += cgetCheckBoxValue($("OPT_REMOVE")) + DELIMIT2;
@@ -5176,14 +4725,12 @@ debugLog("=== Start Load_OPT ===");
 		OPT_1111Q1MURA		= 0;
 		OPT_1111Q2MURA		= 0;
 		OPT_S9YOUSAI		= 0;
-		OPT_DORM			= 0;				// 2013.12.16
 		OPT_SOUKO_MAX		= 0;
 		OPT_SOUKO_DAISOUKO	= 0;				// @2020.02.09
 		OPT_KIFU			= 0;
 		OPT_RISE_KIFU_MAX	= 0;
 		OPT_RISE_KIFU		= 0;
 		OPT_REMOVE		= 0; // 2015.05.10
-		for(i=1; i<=40; i++){ OPT_DOME[i]	  = 0;}
 		for(i=0; i<=26; i++){ OPT_CHKBOX[i]   = 0;}
 		for(i=0; i<=26; i++){ OPT_CHKBOXLV[i] = "0";}
 		for(i=0; i<=26; i++){ OPT_RM_CHKBOX[i]	 = 0;}	 // 2015.05.10
@@ -5265,12 +4812,6 @@ debugLog("=== Start Load_OPT ===");
 		OPT_RISE_KIFU_MAX = forInt(Temp2[31]);
 		OPT_RISE_KIFU = forInt(Temp2[32]);
 
-		//自動内政 by nottisan ここから追加
-		// ＠＠　追加　＠＠
-		for (i=1;i<=40;i++){
-			OPT_DOME[i]  = forInt(Temp2[33 + i]);
-		}
-	// @@ 2011.06.22
 		for (i=0; i <= 22; i++){
 			OPT_CHKBOXLV[i] = forInt(Temp2[74 + i]);
 		}
@@ -5347,7 +4888,7 @@ debugLog("=== Start Load_OPT ===");
 		}
 
 		OPT_BKBG_CHK	= forInt(Temp2[181]);
-		OPT_DORM		= forInt(Temp2[182]);			// 2013.12.26
+		//OPT_DORM		= forInt(Temp2[182]);			// 2013.12.26
 
 		// 2015.05.10
 		if(Temp2[183] == ""){return;}
@@ -6543,17 +6084,18 @@ function make_soldier(attackerData){
 			var now_Soldier = temp0[0];
 			var max_Soldier = temp0[1];
 			var make_max = temp0[1] - temp0[0]; // 最大作成可能兵数
+
 			// 宿舎に空きがあるか？
 			switch (make_name[loop]) {
-				case "兵器工房":	if ((OPT_SOL_ADD[12] <= make_max) && (OPT_SOL_ADD[13] <= make_max)) 								{ MakeSoldierFlg = true; }		// 衝車・投石機
-				case "厩舎":		if ((OPT_SOL_ADD[5]  <= make_max) && (OPT_SOL_ADD[7]  <= make_max) && (OPT_SOL_MAX[11] <= make_max)){ MakeSoldierFlg = true; }		// 騎兵・近衛騎兵・斥候騎兵
-				case "兵舎":		if ((OPT_SOL_ADD[3]  <= make_max) && (OPT_SOL_ADD[4]  <= make_max)) 								{ MakeSoldierFlg = true; }		// 槍兵・矛槍兵
-				case "弓兵舎":		if ((OPT_SOL_ADD[8]  <= make_max) && (OPT_SOL_ADD[9]  <= make_max)) 								{ MakeSoldierFlg = true; }		// 弓兵・弩兵
-				case "斧兵舎":		if ( OPT_SOL_ADD[18] <= make_max)																	{ MakeSoldierFlg = true; }		// 戦斧兵
-				case "双兵舎":		if ( OPT_SOL_ADD[19] <= make_max)																	{ MakeSoldierFlg = true; }		// 双剣兵
-				case "錘兵舎":		if ( OPT_SOL_ADD[20] <= make_max)																	{ MakeSoldierFlg = true; }		// 大錘兵
+				case "兵器工房":	if ((OPT_SOL_ADD[12] <= make_max) && (OPT_SOL_ADD[13] <= make_max))									{ MakeSoldierFlg = true; } break; // 衝車・投石機
+				case "厩舎":		if ((OPT_SOL_ADD[5]  <= make_max) && (OPT_SOL_ADD[7]  <= make_max) && (OPT_SOL_ADD[11] <= make_max)){ MakeSoldierFlg = true; } break; // 騎兵・近衛騎兵・斥候騎兵
+				case "兵舎":		if ((OPT_SOL_ADD[3]  <= make_max) && (OPT_SOL_ADD[4]  <= make_max))									{ MakeSoldierFlg = true; } break; // 槍兵・矛槍兵
+				case "弓兵舎":		if ((OPT_SOL_ADD[8]  <= make_max) && (OPT_SOL_ADD[9]  <= make_max))									{ MakeSoldierFlg = true; } break; // 弓兵・弩兵
+				case "斧兵舎":		if (OPT_SOL_ADD[18]  <= make_max)																	{ MakeSoldierFlg = true; } break; // 戦斧兵
+				case "双兵舎":		if (OPT_SOL_ADD[19]  <= make_max)																	{ MakeSoldierFlg = true; } break; // 双剣兵
+				case "錘兵舎":		if (OPT_SOL_ADD[20]  <= make_max)																	{ MakeSoldierFlg = true; } break; // 大錘兵
 				case "練兵所":		if ((OPT_SOL_ADD[1]  <= make_max) && (OPT_SOL_ADD[10] <= make_max) &&
-										(OPT_SOL_ADD[15] <= make_max) && (OPT_SOL_ADD[16] <= make_max) && (OPT_SOL_ADD[17] <= make_max)){ MakeSoldierFlg = true; }		// 剣兵・斥候・大剣兵・盾兵・重盾兵
+										(OPT_SOL_ADD[15] <= make_max) && (OPT_SOL_ADD[16] <= make_max) && (OPT_SOL_ADD[17] <= make_max)){ MakeSoldierFlg = true; } break; // 剣兵・斥候・大剣兵・盾兵・重盾兵
 			}
 
 			if (MakeSoldierFlg) {
@@ -6747,7 +6289,7 @@ debugLog("=== Start ichibaChange ===");
 		// 一番市場レベルの高い拠点へジャンプ 2012.04.13
 		var shoplist = cloadData(HOST+"ShopList","[]",true,true);
 		if (shoplist.length == 0) { return; }
-		shoplist.sort( function(a,b) { return parseInt(b[1],10) - parseInt(a[1],10);});
+		shoplist.sort( function(a,b) { return parseInt(b.lv,10) - parseInt(a.lv,10);});
 		if (vId != shoplist[0].vId) {
 			// 一番市場のレベルの高い拠点へ移動
 			var villages = loadVillages(HOST+PGNAME);
@@ -7115,70 +6657,6 @@ function addCouncilPoint(wood, stone, iron, rice, unit) {
 	}, INTERVAL);
 }
 
-//内政スキルの使用
-function Auto_Domestic() {
-
-debugLog("=== Start Auto Domestic ===");
-
-	DomesticFlg = false;
-
-	var tid=setTimeout(function(){
-		GM_xmlhttpRequest({
-			method:"GET",
-			url:SERVER_BASE + "/card/domestic_setting.php",
-			headers:{"Content-type":"text/html"},
-			overrideMimeType:'text/html; charset=utf-8',
-			onload:function(x){
-
-				var htmldoc = document.createElement("html");
-					htmldoc.innerHTML = x.responseText;
-
-					var skillElem = document.evaluate('//td[@class="skill"]',htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-				for(i=0;i<skillElem.snapshotLength;i++){
-					var skillTag = trim(skillElem.snapshotItem(i).innerHTML);
-					var AutoSkillFlg = 0;
-
-					for(z=1;z<DASkill.length;z++){
-						if( (OPT_DOME[z]==1) && ( (skillTag.indexOf(DASkill[z],0) > 1)) ){
-							var link = skillTag.substring(skillTag.indexOf("href=",0)+6,skillTag.indexOf("\"",skillTag.indexOf("href=",0)+7));
-							do {
-								link = link.replace(/&amp;/,"&");
-							}while(link.indexOf("&amp;",0) > 1);
-							DomesticFlg    = true;
-
-							GM_xmlhttpRequest({ 	method:"GET", url:SERVER_BASE + link, headers:{"Content-type":"text/html"}, overrideMimeType:'text/html; charset=utf-8',	onload:function(x){
-								debugLog("内政スキル使用");
-								setVillageFacility();		// 拠点建築チェック
-								getSoldier();				// 自動造兵処理
-								autoLvup(); 				// 自動武器・防具強化
-								ichibaChange(vId);			// 市場処理
-								autoDonate();				// 自動寄付処理
-
-								DomesticFlg = false;
-							} });
-							while(1){
-								if (DomesticFlg == false) {
-									debugLog("== END Auto_Domestic==");
-									break;
-								}
-								Thread.sleep(100);	// 100ms 停止
-							}
-							if (DomesticFlg == false) { break; }
-						}
-					}
-				}
-				debugLog("内政スキル未使用");
-				setVillageFacility();		// 拠点建築チェック
-				getSoldier();				// 自動造兵処理
-				autoLvup(); 				// 自動武器・防具強化
-				ichibaChange(vId);			// 市場処理
-				autoDonate();				// 自動寄付処理
-
-			}
-		});
-	},INTERVAL);
-}
-
 ///////////////////////////////////////////////
 //Chrome用GM_関数
 // @copyright 2009, James Campos
@@ -7488,7 +6966,7 @@ function createActionDiv(action, nowTime, baseXy, host) {
 
 function confirmTimer() {
 	//基準時刻より前の作業情報を削除
-	var hosts = getTargetHosts();
+	var hosts = [location.hostname];
 	for (var ii = 0; ii < hosts.length; ii++) {
 		var baseTime = new Date();
 		var villages = loadVillages(hosts[ii] + PGNAME);
@@ -7515,20 +6993,8 @@ function confirmTimer() {
 
 }
 
-//通知対象ホスト
-function getTargetHosts() {
-	var hosts = new Array();
-	var dispOtherHosts = GM_getValue(location.hostname + "_disp_other_hosts", false);
-	if (dispOtherHosts) {
-		hosts = loadHosts();
-	} else {
-		hosts[0] = location.hostname;
-	}
-	return hosts;
-}
-
 function deleteAction(key) {
-	var hosts = getTargetHosts();
+	var hosts = [location.hostname];
 	for (var ii = 0; ii < hosts.length; ii++) {
 		var villages = loadVillages(hosts[ii] + PGNAME);
 		var exists = false;
