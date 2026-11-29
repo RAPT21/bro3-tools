@@ -6967,24 +6967,22 @@ function createActionDiv(action, nowTime, baseXy, host) {
 
 function confirmTimer() {
 	//基準時刻より前の作業情報を削除
-	var hosts = [location.hostname];
-	for (var ii = 0; ii < hosts.length; ii++) {
-		var baseTime = new Date();
-		var villages = loadVillages(hosts[ii] + PGNAME);
-		for (var i = 0; i < villages.length; i++) {
-			var actions = villages[i][IDX_ACTIONS];
-			for (var j = actions.length - 1; j >=0 ; j--) {
-				var actionTime = new Date(actions[j][IDX2_TIME]);
-				if (actionTime <= baseTime) {
-					actions.splice(j, 1);
-				}
+	var host = location.hostname;
+	var baseTime = new Date();
+	var villages = loadVillages(host + PGNAME);
+	for (var i = 0; i < villages.length; i++) {
+		var actions = villages[i][IDX_ACTIONS];
+		for (var j = actions.length - 1; j >=0 ; j--) {
+			var actionTime = new Date(actions[j][IDX2_TIME]);
+			if (actionTime <= baseTime) {
+				actions.splice(j, 1);
 			}
-			villages[i][IDX_ACTIONS] = actions;
 		}
-
-		//保存
-		saveVillages(hosts[ii] + PGNAME, villages);
+		villages[i][IDX_ACTIONS] = actions;
 	}
+
+	//保存
+	saveVillages(host + PGNAME, villages);
 
 	//更新後内容で表示　2013.01.10 ???
 	if ( getStayMode() ) {
@@ -6995,32 +6993,28 @@ function confirmTimer() {
 }
 
 function deleteAction(key) {
-	var hosts = [location.hostname];
-	for (var ii = 0; ii < hosts.length; ii++) {
-		var villages = loadVillages(hosts[ii] + PGNAME);
-		var exists = false;
-		villageLoop:
-		for (var i = 0; i < villages.length; i++) {
-			for (var j = 0; j < villages[i][IDX_ACTIONS].length; j++) {
-				var action = villages[i][IDX_ACTIONS][j];
-				var curKey = hosts[ii] + DELIMIT1 +
-					villages[i][IDX_XY] + DELIMIT1 + action[IDX2_TIME];
-				if (key == curKey) {
-					exists = true;
-					villages[i][IDX_ACTIONS].splice(j, 1);
-					break villageLoop;
-				}
+	var host = location.hostname;
+	var villages = loadVillages(host + PGNAME);
+	var exists = false;
+	villageLoop:
+	for (var i = 0; i < villages.length; i++) {
+		for (var j = 0; j < villages[i][IDX_ACTIONS].length; j++) {
+			var action = villages[i][IDX_ACTIONS][j];
+			var curKey = host + DELIMIT1 + villages[i][IDX_XY] + DELIMIT1 + action[IDX2_TIME];
+			if (key == curKey) {
+				exists = true;
+				villages[i][IDX_ACTIONS].splice(j, 1);
+				break villageLoop;
 			}
 		}
+	}
 
-		//見つかったら更新
-		if (exists) {
-			saveVillages(hosts[ii] + PGNAME, villages);
-			if ( getStayMode() ) {
-				closeIniBilderBox();
-				openIniBilderBox();
-			}
-			return;
+	//見つかったら更新
+	if (exists) {
+		saveVillages(host + PGNAME, villages);
+		if ( getStayMode() ) {
+			closeIniBilderBox();
+			openIniBilderBox();
 		}
 	}
 }
