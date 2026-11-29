@@ -25,7 +25,7 @@
 // @grant		GM.xmlhttpRequest
 // @grant		GM.log
 // @author		RAPT
-// @version		2026.08.28
+// @version		2026.11.29
 // ==/UserScript==
 
 // 配布サイト
@@ -96,8 +96,14 @@
 // 2026.06.24 大城塞,城壁塔の自動LVUPができていなかった問題を修正
 // 2026.08.28 重装弓兵などサポート外兵種があっても、武器防具LVUPが動作するように修正
 //				このバージョンでは天兵（重装槍兵、重装弓兵、重装騎兵、禁軍兵）はサポートしていません
+// 2026.11.28 市場自動変換、軍費貯蓄が連続実行されないように（60秒以内は実行しないよう対処）
+// 2026.11.29 自動内政スキル発動機能を削除
+//				未参照関数、未参照変数、不要なコメントを削除
+//				バグ修正（過去ログ削除・造兵判定・錘兵舎LVUP・市場LV降順ソート処理）
+//				自動建設・自動削除で禁衛府・重装兵舎に対応、自動武器・防具強化で天兵対応
+//				本改修に伴い設定画面のレイアウト調整
 
-var VERSION = "2026.08.28"; 	// バージョン情報
+var VERSION = "2026.11.29"; 	// バージョン情報
 
 // load jQuery（q$にしているのは Tampermonkey 対策）
 jQuery.noConflict();
@@ -121,8 +127,6 @@ var COLOR_FRAME = "#333333";	// 枠背景色
 var COLOR_BASE	= "#654634";	// 拠点リンク色
 var COLOR_TITLE = "#FFCC00";	// 各BOXタイトル背景色
 var COLOR_BACK	= "#FFF2BB";	// 各BOX背景色
-
-var DomesticFlg = false;
 
 // 造兵用
 //				   1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
@@ -154,10 +158,16 @@ make_no["重盾兵"]	= ["重盾兵"  ,317,	   0,			0,		   8,		0,			0,0,0]; 		// 
 make_no["戦斧兵"]	= ["戦斧兵"  ,318,	   0,			0,		  14,		0,			0,0,0]; 		// 2019.01.10
 make_no["双剣兵"]	= ["双剣兵"  ,319,	   0,			0,		  15,		0,			0,0,0]; 		// 2019.01.10
 make_no["大錘兵"]	= ["大錘兵"  ,320,	   0,			0,		  16,		0,			0,0,0]; 		// 2019.01.10
+make_no["重装槍兵"]	= ["重装槍兵",321,	   0,			0,		  17,		0,			0,0,0]; 		// 2026.11.29
+make_no["重装騎兵"]	= ["重装騎兵",322,	   0,			0,		  18,		0,			0,0,0]; 		// 2026.11.29
+make_no["重装弓兵"]	= ["重装弓兵",323,	   0,			0,		  19,		0,			0,0,0]; 		// 2026.11.29
+make_no["禁軍兵"]	= ["禁軍兵"  ,324,	   0,			0,		  20,		0,			0,0,0]; 		// 2026.11.29
 
-//			 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-OPT_BK_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
-OPT_BG_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+//							   1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2
+//			 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5
+OPT_BK_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+OPT_BG_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 
 //巡回用
 var tidMain2;
@@ -183,32 +193,10 @@ var VS_BUILD_COMP	 = 3;
 var VS_DESTROY_ING	 = 4;
 var VS_DESTROY_COMP  = 5;
 
-// @@ ADD 2011.09.28 @@
-var LOAD_ROUND_TIME_10 = 10;
-var LOAD_ROUND_TIME_20 = 20;
-var LOAD_ROUND_TIME_30 = 30;
-var LOAD_ROUND_TIME_40 = 40;
-var LOAD_ROUND_TIME_50 = 50;
-var LOAD_ROUND_TIME_60 = 60;
-var LOAD_ROUND_TIME_70 = 70;
-var LOAD_ROUND_TIME_80 = 80;
-var LOAD_ROUND_TIME_90 = 90;
-var LOAD_ROUND_TIME_100 = 100;
-var LOAD_ROUND_TIME_110 = 110;
-var LOAD_ROUND_TIME_120 = 120;
-var LOAD_ROUND_TIME_130 = 130;
-var LOAD_ROUND_TIME_140 = 140;
-var LOAD_ROUND_TIME_150 = 150;
-var LOAD_ROUND_TIME_160 = 160;
-var LOAD_ROUND_TIME_170 = 170;
-var LOAD_ROUND_TIME_180 = 180;
-
-//グローバル変数
-var MOUSE_DRAGGING = false;
-var MOUSE_OFFSET_X;
-var MOUSE_OFFSET_Y;
-var MOUSE_DRAGGING_WINDOW = 0;
-var ALERT_TIME;
+// 巡回時間
+const MIN_ROUND_TIME	 = 30;	// 最小巡回時間(sec)
+const DEFAULT_ROUND_TIME = 180; // 最大・デフォルト巡回時間(sec)
+const ROUND_TIME_STEP	 = 10;	// 刻み幅(sec)
 
 // @@ ADD 2011.05.14 @@
 var OPT_MAX_WOOD = 0;			// 木の最大保持量
@@ -223,29 +211,23 @@ var RICE = 104; 				//糧の内部コード
 var OPT_KATEMURA	= 0;	 // 自動糧村化オプション
 var OPT_SHUKUSHA	= 0;	 // 宿舎
 var OPT_DAISHUKUSHA	= 0;	 // 大宿舎
-var OPT_DORM		= 0;	 // 自動宿舎村化オプション			2013.12.26
 var OPT_1111Q1MURA	= 0;	 // ★4(1-1-1-1)資源
 var OPT_1111Q2MURA	= 0;	 // ★4(1-1-1-1)資源+大倉庫5+畑7+銅雀台
 var OPT_S9YOUSAI 	= 0;	 // フラット遠訓
 
 var OPT_REMOVE = 0; // 施設削除オプション 2015.05.10
 
-//内政用 by nottisan
-//								  1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 3 3 3 3 3 3 3 3 3 3 4
-//				1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0
-var OPT_DOME = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 var OPT_BLD = "AC";
 var OPT_SorH = "DD";
 var OPT_MAX = 3;
 var OPT_MAXLV = 6;
 var OPT_ROUND_TIME1 = 180;	// 巡回時間(sec)
-var OPT_ROUND_TIME2 = 10;	// 巡回時間(sec)
 var Reload_Flg = 0;
 var OPT_BUILD_VID;
 
 
 //グローバル変数
-var INTERVAL  = 2000; // + Math.floor( Math.random() * 5000 );			// 負荷対策 回線速度によっては正常動作しない時があります。その際は数値を増やしてください。1秒=1000
+var INTERVAL  = 2000;	// 負荷対策 回線速度によっては正常動作しない時があります。その際は数値を増やしてください。1秒=1000
 var HOST = location.hostname; //アクセスURLホスト
 var PGNAME = "_Auto_Bilder_5zen_v1.21_20140220"; //グリモン領域への保存時のPGの名前
 var TIMEOUT_URL ="/false/login_sessionout.php"; //タイムアウト時のURLの一部
@@ -284,22 +266,21 @@ var TYPE_MARCH = "M"; //行軍
 var TYPE_DOMESTIC = "D"; //内政
 var TYPE_FACILITY = "F"; //施設
 
-var TYPE_DELETE = "B"; //建設
-
 var OPT_CHKBOX_AVC = 0;
-//						拠 木 石 鉄 畑 倉 雀 武 防 練 槍 弓 騎 宿 車 市 訓 水 工 研 大 遠 見 斧 双 錘 大
-//						点			   庫	 器 具 兵 兵 兵 兵 舎 兵 場 練 車 場 究 宿 征 張 兵 兵 兵 倉
-//						 0	1  2  3  4	5  6  7  8	9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26
-var OPT_CHKBOX		 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-var OPT_CHKBOXLV	 = [ 8,15,15,15,15,20,10,10,10,10,15,15,15,15,15,10,10,10,10,10,20,20,20,15,15,15,20];
-var OPT_RM_CHKBOX	 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //削除する施設 2015.05.10
-var OPT_RM_CHKBOXLV  = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //残す数 2015.05.10
+//						拠 木 石 鉄 畑 倉 雀 武 防 練 槍 弓 騎 宿 車 市 訓 水 工 研 大 遠 見 斧 双 錘 大 禁 重
+//						点			   庫	 器 具 兵 兵 兵 兵 舎 兵 場 練 車 場 究 宿 征 張 兵 兵 兵 倉 衛 装
+//						 0	1  2  3  4	5  6  7  8	9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28
+var OPT_CHKBOX		 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+var OPT_CHKBOXLV	 = [ 8,15,15,15,15,20,10,10,10,10,15,15,15,15,15,10,10,10,10,10,20,20,20,15,15,15,20,15,15];
+var OPT_RM_CHKBOX	 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //削除する施設 2015.05.10
+var OPT_RM_CHKBOXLV  = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //残す数 2015.05.10
 var OPT_MAX_LV = "2";
 var OPT_FUC_NAME = ["拠点","伐採所","石切り場","製鉄所","畑","倉庫",
 					"銅雀台","鍛冶場","防具工場","練兵所","兵舎","弓兵舎",
 					"厩舎","宿舎","兵器工房","市場","訓練所","水車","工場",
 					"研究所","大宿舎","遠征訓練所","見張り台",
-					"斧兵舎","双兵舎","錘兵舎","大倉庫"];
+					"斧兵舎","双兵舎","錘兵舎","大倉庫",
+					"禁衛府","重装兵舎"];
 
 var OPT_FNID = new Array();
 OPT_FNID["拠点"] =		 0	 ;
@@ -329,6 +310,8 @@ OPT_FNID["斧兵舎"] =	 23	 ;
 OPT_FNID["双兵舎"] =	 24	 ;
 OPT_FNID["錘兵舎"] =	 25	 ;
 OPT_FNID["大倉庫"] =	 26	 ;
+OPT_FNID["禁衛府"] =	 27	 ;
+OPT_FNID["重装兵舎"] =	 28	 ;
 
 var OPT_SOUKO_MAX		= 0;
 var OPT_SOUKO_DAISOUKO	= 0;
@@ -370,33 +353,7 @@ var FACLINK = SERVER_SCHEME+"SITE/facility/facility.php?x=urlX&y=urlY";
 var LANDLINK = SERVER_SCHEME+"SITE/land.php?x=urlX&y=urlY";
 var SETTLELINK = SERVER_SCHEME+"SITE/facility/select_type.php?x=urlX&y=urlY&mode=build&type=fID";
 
-var VillageData = new Array();
-var OPT_VILLAGE = new Array();
-
 var isMixi = true;
-
-// ＠＠　ここから　＠＠
-var DASkill = [ "■■■■",
-				"伐採知識","伐採技術","弓兵増強",
-				"石切知識","石切技術","槍兵増強",
-				"製鉄知識","製鉄技術","騎兵増強",
-				"食糧知識","食糧技術",
-				"農林知識","農林技術",
-				"加工知識","加工技術",
-				"富国","富国論","富国強兵",
-				"豊穣","美玉歌舞",
-				"恵風","人選眼力",
-				"呉の治世","王佐の才",
-				"練兵訓練","練兵修練",//25,26 removed @2016.12.30
-				"兵舎訓練","兵舎修練",//27,28 removed @2016.12.30
-				"弓兵訓練","弓兵修練",//29,30 removed @2016.12.30
-				"厩舎訓練","厩舎修練",//31,32 removed @2016.12.30
-				"兵器訓練","兵器修練",//33,34 removed @2016.12.30
-				"強兵の檄文","攻城の檄文",//35,36 removed @2016.12.30
-				"豊潤祈祷",//37
-				"食糧革命","陳留王政"//38,39
-];
-// ＠＠　ここまで　＠＠
 
 // 屯田機能用
 var URL_PARAM = {};
@@ -404,8 +361,6 @@ var URL_PARAM = {};
 // 市場変換用
 var ShopURL = "";
 var ShopFlg = false;
-
-var DBG_Flg = false;
 
 //Main
 (function(){
@@ -499,11 +454,13 @@ var DBG_Flg = false;
 
 		// 拠点にチェックがある場合建設処理を行う
 		if (tChk1){
-			Auto_Domestic();			// 自動内政処理 by nottisan
-		} else {
-			ichibaChange(vId);			// 市場処理
-			autoDonate();				// 自動寄付処理
+			setVillageFacility();		// 拠点建築チェック
+			getSoldier();				// 自動造兵処理
+			autoLvup(); 				// 自動武器・防具強化
 		}
+		ichibaChange(vId);			// 市場処理
+		autoDonate();				// 自動寄付処理
+
 		// 研究所情報取得
 		var area = new Array();
 		area = get_area();
@@ -560,7 +517,6 @@ var DBG_Flg = false;
 					var nName = nText.snapshotItem(0).innerHTML.split(":");
 					if (nName[0].length != 12) {
 						// 内政武将がセットされている場合
-						// alert("内政武将は " + nName[0].trim() + " です");
 						q$.get(SERVER_BASE+"/card/domestic_setting.php#ptop",function(x){
 							var htmldoc = document.createElement("html");
 								htmldoc.innerHTML = x;
@@ -588,9 +544,6 @@ var DBG_Flg = false;
 
 	//兵士作成画面なら作成中兵士を取得
 	if (location.pathname == "/facility/facility.php") {
-
-		//var actionType = TYPE_FACILITY + getParameter("x") + getParameter("y");
-
 		q$.get(SERVER_BASE+"/facility/facility.php?x=" + getParameter("x") + "&y=" + getParameter("y") + "#ptop",function(x){
 			var htmldoc = document.createElement("html");
 				htmldoc.innerHTML = x;
@@ -600,9 +553,7 @@ var DBG_Flg = false;
 				openIniBilderBox();
 			}
 		});
-
 	}
-
 })();
 
 function log() { console.log.apply(console, Array.slice(arguments)); }
@@ -626,11 +577,6 @@ function initUrlParams() {
 			URL_PARAM[key] = '';
 			if( param.length == 3 && typeof data == 'string') {
 				URL_PARAM[key] = decodeURIComponent(data);
-
-				// session id
-				if (key.toLowerCase() == 'ssid') {
-					SID = key + '=' +data;
-				}
 			}
 		}
 	}
@@ -698,10 +644,7 @@ function settleVillages(z){
 	function checkFame() {
 
 		//現在の名声MAX取得
-		var fameMAX;
-
-		// 2014.08.20 ここから
-		fameMAX = 0;
+		var fameMAX = 0;
 		try {
 			var fameText = $x('id("status_left")/img[contains(@src,"ico_fame.gif")]').nextSibling;
 			if( fameText ) {
@@ -716,7 +659,6 @@ function settleVillages(z){
 				fameMAX = parseInt(tmp[2],10);
 			}
 		}
-		// 2014.08.20 ここまで
 
 		//作成中の拠点の数
 		var lists = cloadData(HOST+"ReserveList", "[]", true, true);
@@ -737,7 +679,7 @@ function settleVillages(z){
 		}
 		else {
 			//拠点作成に必要な名声
-			var bldtbl = [17, 35, 54, 80, 112, 150, 195, 248, 310, 1000];
+			var bldtbl = [17, 35, 54, 80, 112, 150, 195, 248, 310, 99999];
 
 			//現在の拠点の数
 			var villageLength = $a('//ul/li/a[contains(@href,"/village_change.php?village_id")]').length; //拠点数－１になる
@@ -810,8 +752,6 @@ function checkVillageLength() {
 					var villages = loadVillages(HOST+PGNAME);
 					var tid=setTimeout(function(){
 						location.href = villages[0][IDX_URL];},INTERVAL);
-					//新規拠点に移動
-					//jumpNewVillage();
 				}
 			});
 		}, INTERVAL);
@@ -903,7 +843,6 @@ function getAddingVillage(htmldoc) {
 	}
 
 	if(htmldoc == document.body) {
-//		addLink();
 		addLink2();
 	}
 
@@ -929,47 +868,6 @@ function getAddingVillage(htmldoc) {
 			return 0;});
 
 		csaveData(HOST+"ReserveList", lists, true, true );
-	}
-
-	function addLink() {
-
-		//id="tMenu"にLinkを挿入
-		var tMenu = document.evaluate('//*[@id="tMenu"]',
-			htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-		if (tMenu.snapshotLength == 0) return;
-
-		//村作成予約
-		var villageLink = document.createElement("a");
-		villageLink.id = "village";
-		villageLink.href = "javascript:void(0);";
-		villageLink.innerHTML = "村建設予約";
-		villageLink.addEventListener("click", function() {addReserveVillages(220);}, true);
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//砦作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "fort";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "砦建設予約";
-		fortLink.addEventListener("click", function() {addReserveVillages(222);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		//城壁塔作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "塔建設予約";
-		fortLink.addEventListener("click", function() {addReserveVillages(252);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		//要塞作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "要塞建設予約";
-		fortLink.addEventListener("click", function() {addReserveVillages(251);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
 	}
 
 	function addLink2() {
@@ -1093,124 +991,6 @@ function getAddingVillage(htmldoc) {
 
 		for(var i=0 ; i<lists.length ; i++) {
 			if(lists[i].x == x && lists[i].y == y ) {
-				return;
-			}
-		}
-		lists.push({"x":x, "y":y, "time":ntime, "kind":kind, "status":status });
-		lists.sort( function(a,b){
-			if(a.time > b.time) return 1;
-			if(a.time < b.time) return -1;
-			return 0;});
-
-		csaveData(HOST+"ReserveList", lists, true, true );
-
-		return 0;
-	}
-
-}
-
-//拠点画面で建設予約受付
-function addLinkTondenVillage() {
-
-	q$("span[class=xy]").text().match(/([-]*\d+),([-]*\d+)/);
-	var x = RegExp.$1;
-	var y = RegExp.$2;
-
-	addLink();
-
-	function addLink() {
-
-		//id="tMenu"にLinkを挿入
-		var tMenu = document.evaluate('//div[@class="status village-bottom"]',
-			document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-		if (tMenu.snapshotLength == 0) return;
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = " 建設予約  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//村作成予約
-		var villageLink = document.createElement("a");
-		villageLink.id = "village";
-		villageLink.href = "javascript:void(0);";
-		villageLink.innerHTML = "村";
-		villageLink.addEventListener("click", function() {addReserveVillages(220);}, true);
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = "  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//砦作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "fort";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "砦";
-		fortLink.addEventListener("click", function() {addReserveVillages(222);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = "  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//城壁塔作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "塔";
-		fortLink.addEventListener("click", function() {addReserveVillages(252);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-		var villageLink = document.createElement("span");
-		villageLink.innerHTML = "  ";
-		tMenu.snapshotItem(0).appendChild(villageLink);
-
-		//要塞作成予約
-		var fortLink = document.createElement("a");
-		fortLink.id = "tower";
-		fortLink.href = "javascript:void(0);";
-		fortLink.innerHTML = "塞";
-		fortLink.addEventListener("click", function() {addReserveVillages(251);}, true);
-		tMenu.snapshotItem(0).appendChild(fortLink);
-
-	}
-
-	function addReserveVillages(kind) {
-		url = location;
-		var flgAdd = addList2(kind, 1, x, y);
-		var msg = "";
-		if (flgAdd == 0){
-			msg += "(" + x + "," + y + ")への、";
-				  if(kind == 220){msg += "村建設予約";
-			}else if(kind == 222){msg += "砦建設予約";
-			}else if(kind == 252){msg += "城壁塔建設予約";
-			}else if(kind == 251){msg += "要塞建設予約";
-			}
-			msg += "を受け付けました。";
-		} else {
-			msg += "(" + x + "," + y + ")には、すでに建設予約があります。";
-		}
-		alert(msg);
-		if ( getStayMode() ) {
-			closeIniBilderBox();
-			openIniBilderBox();
-		}
-	}
-
-	function addList2(kind, status, x, y) //kind=220:村予約 222:砦予約 252:塔予約
-	{
-		var lists = cloadData(HOST+"ReserveList", "[]", true, true);
-
-		var dt = new Date();
-		var ntime = dt.getFullYear() + "-" +
-			(dt.getMonth()+101).toString().substr(-2) + "-" +
-			(dt.getDate()+100).toString().substr(-2) + " " +
-			(dt.getHours()+100).toString().substr(-2)  + ":" +
-			(dt.getMinutes()+100).toString().substr(-2)  + ":" +
-			(dt.getSeconds()+100).toString().substr(-2);
-
-		for(var i=0 ; i<lists.length ; i++) {
-			if(lists[i].x == x && lists[i].y == y && (lists[i].status == VS_BUILD_FAIL || lists[i].status == VS_BUILD_RESERVE)) {
 				return;
 			}
 		}
@@ -1508,6 +1288,63 @@ debugLog("=== Start autoLvup ===");
 		[0,0,0,0,0],					// Lv10
 		[0,0,0,0,0]
 	];
+	// 禁軍兵(時間は鍛冶場LV10)
+	const cost_bk_imperial_guards = [
+		[7100,17000,0,5000,9900],
+		[14200,34100,0,10100,13310],
+		[0,61200,31200,18700,16775],
+		[0,104100,53100,31800,19910],
+		[43200,159800,81300,0,23210],
+		[64800,239800,121900,0,26730],
+		[90700,335700,170700,0,29810],
+		[122400,453200,230400,0,32670],
+		[159200,589200,299600,0,35640],
+		[222800,824800,523200,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装槍兵(時間は鍛冶場LV10)
+	const cost_bk_heavy_spear = [
+		[13800,31200,0,8800,9900],
+		[26400,59800,0,16900,13310],
+		[0,108200,55100,31100,16775],
+		[0,183900,93600,52800,19910],
+		[82300,296200,150800,0,23210],
+		[123400,444300,226200,0,26730],
+		[172800,622100,316700,0,29810],
+		[233400,839900,427500,0,32670],
+		[303400,1091900,555800,0,35640],
+		[424800,1528600,778200,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装弓兵(時間は鍛冶場LV10)
+	const cost_bk_heavy_crossbow = [
+		[18200,0,10900,8100,9240],
+		[34900,0,20900,15500,12320],
+		[0,47800,95600,27300,15675],
+		[0,81200,162500,46400,18480],
+		[123600,77200,247200,0,21560],
+		[185400,115900,370800,0,24860],
+		[259600,162200,519200,0,27720],
+		[350400,219000,700900,0,30360],
+		[455500,284700,911100,0,33000],
+		[637800,398600,1275600,0,35640],
+		[0,0,0,0,0]
+	];
+	// 重装騎兵(時間は鍛冶場LV10)
+	const cost_bk_heavy_cavalry = [
+		[27500,11300,0,7900,9900],
+		[52920,23810,0,15876,14701],
+		[95256,0,47628,28576,18513],
+		[162500,0,81200,46400,19910],
+		[247200,77200,123600,0,23210],
+		[370800,115900,185400,0,26730],
+		[519200,162200,259600,0,29810],
+		[700900,219000,350400,0,32670],
+		[911100,284700,455500,0,35640],
+		[1275600,398600,637800,0,38610],
+		[0,0,0,0,0]
+	];
+
 	// 防具工場テーブル ========================================================
 	// 剣兵
 	var cost_bg_ken=[
@@ -1747,6 +1584,62 @@ debugLog("=== Start autoLvup ===");
 		[0,0,0,0,0],					// Lv10
 		[0,0,0,0,0]
 	];
+	// 禁軍兵(時間は防具工場LV10)
+	const cost_bg_imperial_guards = [
+		[7408,17780,0,5132,9900],
+		[14817,35560,0,10266,13310],
+		[0,64008,32560,19535,16775],
+		[0,108816,55348,33205,19910],
+		[45130,167151,84762,0,23210],
+		[67698,250731,127508,0,26730],
+		[94777,351022,178508,0,29810],
+		[127951,473880,240974,0,32670],
+		[166336,616039,313294,0,35640],
+		[232848,862478,548310,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装槍兵(時間は防具工場LV10)
+	const cost_bg_heavy_spear = [
+		[14000,27500,0,8500,9900],
+		[28000,55000,0,17000,13310],
+		[0,104500,53200,32000,16775],
+		[0,188100,93600,54400,19910],
+		[82300,227500,150800,0,23210],
+		[123400,341200,226200,0,26730],
+		[172800,477700,316700,0,29810],
+		[233400,644900,427500,0,32670],
+		[303400,838400,555800,0,35640],
+		[424800,1173800,778200,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装弓兵(時間は防具工場LV10)
+	const cost_bg_heavy_crossbow = [
+		[18480,0,11088,9240,9240],
+		[36960,0,22176,18480,12320],
+		[0,49896,99792,29937,15675],
+		[0,84823,169647,50893,18480],
+		[129808,81129,249613,0,21560],
+		[194711,121694,389421,0,24860],
+		[272595,170372,545191,0,27720],
+		[367999,229999,735999,0,30360],
+		[478414,299009,956828,0,33000],
+		[669778,418611,1339556,0,35640],
+		[0,0,0,0,0]
+	];
+	// 重装騎兵(時間は防具工場LV10)
+	const cost_bg_heavy_cavalry = [
+		[27720,12474,0,8316,9900],
+		[55440,24948,0,16632,13310],
+		[99792,0,49896,29937,16775],
+		[169647,0,84823,50893,19910],
+		[259613,81129,129808,0,23210],
+		[389421,121694,194711,0,26730],
+		[545191,170372,272595,0,29810],
+		[735999,229999,367999,0,32670],
+		[956828,299009,478414,0,35640],
+		[1339556,418611,669778,0,38610],
+		[0,0,0,0,0]
+	];
 	var costs = [];
 	costs["鍛冶場剣兵"] 		= cost_bk_ken;
 	costs["鍛冶場槍兵"] 		= cost_bk_yari;
@@ -1763,6 +1656,10 @@ debugLog("=== Start autoLvup ===");
 	costs["鍛冶場戦斧兵"]		= cost_bk_battleax;			// 2019.01.10
 	costs["鍛冶場双剣兵"]		= cost_bk_twinsword;		// 2019.01.10
 	costs["鍛冶場大錘兵"]		= cost_bk_largeweight;		// 2019.01.10
+	costs["鍛冶場禁軍兵"]		= cost_bk_imperial_guards;	// 2026.11.29
+	costs["鍛冶場重装槍兵"]		= cost_bk_heavy_spear;		// 2026.11.29
+	costs["鍛冶場重装弓兵"]		= cost_bk_heavy_crossbow;	// 2026.11.29
+	costs["鍛冶場重装騎兵"]		= cost_bk_heavy_cavalry;	// 2026.11.29
 
 	costs["防具工場剣兵"]		= cost_bg_ken;
 	costs["防具工場槍兵"]		= cost_bg_yari;
@@ -1781,6 +1678,10 @@ debugLog("=== Start autoLvup ===");
 	costs["防具工場戦斧兵"]		= cost_bg_battleax;			// 2019.01.10
 	costs["防具工場双剣兵"]		= cost_bg_twinsword;		// 2019.01.10
 	costs["防具工場大錘兵"]		= cost_bg_largeweight;		// 2019.01.10
+	costs["防具工場禁軍兵"]		= cost_bg_imperial_guards;	// 2026.11.29
+	costs["防具工場重装槍兵"]	= cost_bg_heavy_spear;		// 2026.11.29
+	costs["防具工場重装弓兵"]	= cost_bg_heavy_crossbow;	// 2026.11.29
+	costs["防具工場重装騎兵"]	= cost_bg_heavy_cavalry;	// 2026.11.29
 
 	var make_loop = function(loop) {
 
@@ -1812,6 +1713,10 @@ debugLog("=== Start autoLvup ===");
 			UnitID["戦斧兵"]	= [318];
 			UnitID["双剣兵"]	= [319];
 			UnitID["大錘兵"]	= [320];
+			UnitID["重装槍兵"]	= [321];
+			UnitID["重装騎兵"]	= [322];
+			UnitID["重装弓兵"]	= [323];
+			UnitID["禁軍兵"]	= [324];
 
 			var _x = -1;
 			var _y = -1;
@@ -1874,7 +1779,7 @@ debugLog("=== Start autoLvup ===");
 								var BG_Lv	= actionsElem2.snapshotItem(i).innerHTML.substring(3,actionsElem2.snapshotItem(i).innerHTML.lastIndexOf("&nbsp;")-6);
 
 								if (!(BG_Name in UnitID) || !(type + BG_Name in costs)) {
-									continue; // 重装弓兵など、サポート外兵種の場合は無視
+									continue; // サポート外兵種の場合は無視
 								}
 
 								var BG_WOOD  = costs[type + BG_Name][BG_Lv][0];
@@ -2318,7 +2223,6 @@ function switchToAutoLevelUp(vId, isFort){
 		Temp2[2] = 1;	// 石切り場
 		Temp2[3] = 1;	// 製鉄所
 		Temp2[4] = 1;	// 畑
-//		Temp2[6] = 1;	// 銅雀台
 		Temp2[263] = 1;	// 大倉庫
 
 		Temp2[183] = 0; // OPT_REMOVE
@@ -2399,6 +2303,8 @@ var Hatake		= 215, // 畑
 	SouHeisha	= 248, // 双兵舎
 	SuiHeisha	= 249, // 錘兵舎
 	DaiSouko	= 250; // 大倉庫	2020.02.05
+	JusoHeisha	= 253, // 重装兵舎	2026.11.29
+	Kineifu 	= 254; // 禁衛府	2026.11.29
 
 function isExistFacility(area, name) {
 	var isExisted = false;
@@ -2450,6 +2356,8 @@ function createFacilityEx(x, y, f, lv, area, canSkip = false){
 				||	(f == SouHeisha && Chek_Sigen(new lv_sort("双兵舎",0,"")) != 1)
 				||	(f == SuiHeisha && Chek_Sigen(new lv_sort("錘兵舎",0,"")) != 1)
 				||	(f == DaiSouko && Chek_Sigen(new lv_sort("大倉庫",0,"")) != 1)
+				||	(f == Kineifu && Chek_Sigen(new lv_sort("禁衛府",0,"")) != 1)
+				||	(f == JusoHeisha && Chek_Sigen(new lv_sort("重装兵舎",0,"")) != 1)
 				){
 					create = 1;
 				}
@@ -2478,8 +2386,10 @@ function createFacilityEx(x, y, f, lv, area, canSkip = false){
 			else if (f == Enkun    && area[i].name.match(/^(遠征訓練所)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == OnoHeisha && area[i].name.match(/^(斧兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == SouHeisha && area[i].name.match(/^(双兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
-			else if (f == SouHeisha && area[i].name.match(/^(錘兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
+			else if (f == SuiHeisha && area[i].name.match(/^(錘兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == DaiSouko && area[i].name.match(/^(大倉庫)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
+			else if (f == Kineifu && area[i].name.match(/^(禁衛府)\s*.*?(\d+)/)		&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
+			else if (f == JusoHeisha && area[i].name.match(/^(重装兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			break;
 		}
 	}
@@ -2730,8 +2640,6 @@ function forwardNextVillage(){
 	var waitTime = nextTime - nowTime;
 	var roundTime = 0;
 
-// @@ add 2011.10.04 @@
-
 	if (tidMain2 != undefined) { clearInterval(tidMain2); }
 
 	if ((ShopFlg == true) && (ShopURL != "")) {
@@ -2821,12 +2729,7 @@ function forwardNextVillage(){
 			}
 		}
 	}
-debugLog("nTime:" + nTime / 1000 + "sec  RoundTime:" + (roundTime / 1000) + "sec  forwardNextVillage:" + vcURL + " " + roundTime);
-}
-
-//比較する関数
-function cmp_time(a,b){
-	if(a.xy > b.xy){return 1;} else {return -1;}
+	debugLog("nTime:" + nTime / 1000 + "sec  RoundTime:" + (roundTime / 1000) + "sec  forwardNextVillage:" + vcURL + " " + roundTime);
 }
 
 // 次拠点URL取得
@@ -2896,9 +2799,6 @@ function cmp_lv(a,b){
 	return a.lv - b.lv;
 }
 
-function cmp_lv2(a,b){
-	return b.lv - a.lv;
-}
 //拠点IDの取得
 function getVillageID(vId){
 	var villages = loadVillages(HOST+PGNAME);
@@ -2989,113 +2889,53 @@ function closeInifacBox() {
 	deleteInifacFrameHtml();
 }
 
+function _getElem(selector) {
+	if (selector.startsWith('/')) {
+		const list = $a(selector);
+		return list.length ? list[0] : null;
+	}
+	return document.getElementById(selector);
+}
+function dom_check(selector, checked) {
+	const el = _getElem(selector);
+	if (el) el.checked = checked;
+}
+function dom_checked(selector) {
+	dom_check(selector, true);
+}
+function dom_unchecked(selector) {
+	dom_check(selector, false);
+}
+function dom_setText(selector, value = '0') {
+	const el = _getElem(selector);
+	if (el) el.value = (value ?? '').toString();
+}
+
 // 資源村化オプションのチェックボックスをクリアする
 function clearWaterwheelBox(){
-	var checkbox = $a('//input[@id="OPT_1111Q1MURA"]');	checkbox[0].checked = false; // 資源村化
-	var checkbox = $a('//input[@id="OPT_1111Q2MURA"]');	checkbox[0].checked = false; // 資源村化
-	var checkbox = $a('//input[@id="OPT_S9YOUSAI"]');	checkbox[0].checked = false; // フラット遠訓
+	dom_unchecked('OPT_1111Q1MURA'); // 資源村化
+	dom_unchecked('OPT_1111Q2MURA'); // 資源村化
+	dom_unchecked('OPT_S9YOUSAI'); // フラット遠訓
 }
 
 ///LvUP対象施設設のチェックボックスをクリアする
 function clearInifacBox(isClearRemoveBox = true) {
-
-	var checkbox = $a('//input[@id="OPT_CHKBOX0"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX1"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX2"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX3"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX5"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX6"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX8"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX10"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX11"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX12"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX13"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX14"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX15"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX16"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX17"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX18"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX19"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX20"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX21"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX22"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX23"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX24"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX25"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX26"]');	checkbox[0].checked = false;
-
-	var textbox = $a('//input[@id="OPT_CHKBOXLV0"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV2"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV6"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV10"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV11"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV12"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV13"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV14"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV15"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV16"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV17"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV18"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV19"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV20"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV21"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV22"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV23"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV24"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV25"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV26"]');	textbox[0].value = 0;
-	// 内政設定
-	var checkbox = $a('//input[@id="OPT_DOME1"]');	checkbox[0].checked = false;	// 伐採知識
-	var checkbox = $a('//input[@id="OPT_DOME2"]');	checkbox[0].checked = false;	// 伐採技術
-	var checkbox = $a('//input[@id="OPT_DOME3"]');	checkbox[0].checked = false;	// 弓兵増強
-	var checkbox = $a('//input[@id="OPT_DOME4"]');	checkbox[0].checked = false;	// 石切知識
-	var checkbox = $a('//input[@id="OPT_DOME5"]');	checkbox[0].checked = false;	// 石切技術
-	var checkbox = $a('//input[@id="OPT_DOME6"]');	checkbox[0].checked = false;	// 槍兵増強
-	var checkbox = $a('//input[@id="OPT_DOME7"]');	checkbox[0].checked = false;	// 製鉄知識
-	var checkbox = $a('//input[@id="OPT_DOME8"]');	checkbox[0].checked = false;	// 製鉄技術
-	var checkbox = $a('//input[@id="OPT_DOME9"]');	checkbox[0].checked = false;	// 騎兵増強
-	var checkbox = $a('//input[@id="OPT_DOME10"]'); checkbox[0].checked = false;	// 食糧知識
-	var checkbox = $a('//input[@id="OPT_DOME11"]'); checkbox[0].checked = false;	// 食糧技術
-	var checkbox = $a('//input[@id="OPT_DOME12"]'); checkbox[0].checked = false;	// 農林知識
-	var checkbox = $a('//input[@id="OPT_DOME13"]'); checkbox[0].checked = false;	// 農林技術
-	var checkbox = $a('//input[@id="OPT_DOME14"]'); checkbox[0].checked = false;	// 加工知識
-	var checkbox = $a('//input[@id="OPT_DOME15"]'); checkbox[0].checked = false;	// 加工技術
-	var checkbox = $a('//input[@id="OPT_DOME16"]'); checkbox[0].checked = false;	// 富国
-	var checkbox = $a('//input[@id="OPT_DOME17"]'); checkbox[0].checked = false;	// 富国論
-	var checkbox = $a('//input[@id="OPT_DOME18"]'); checkbox[0].checked = false;	// 富国強兵
-	var checkbox = $a('//input[@id="OPT_DOME19"]'); checkbox[0].checked = false;	// 豊穣
-	var checkbox = $a('//input[@id="OPT_DOME20"]'); checkbox[0].checked = false;	// 美玉歌舞
-	var checkbox = $a('//input[@id="OPT_DOME21"]'); checkbox[0].checked = false;	// 恵風
-	var checkbox = $a('//input[@id="OPT_DOME22"]'); checkbox[0].checked = false;	// 人選眼力
-	var checkbox = $a('//input[@id="OPT_DOME23"]'); checkbox[0].checked = false;	// 呉の治世
-	var checkbox = $a('//input[@id="OPT_DOME24"]'); checkbox[0].checked = false;	// 王佐の才
-	var checkbox = $a('//input[@id="OPT_DOME37"]'); checkbox[0].checked = false;	// 豊潤祈祷
-	var checkbox = $a('//input[@id="OPT_DOME38"]'); checkbox[0].checked = false;	// 食糧革命
-	var checkbox = $a('//input[@id="OPT_DOME39"]'); checkbox[0].checked = false;	// 陳留王政
+	for (let i = 0; i <= 28; i++) {
+		dom_unchecked('OPT_CHKBOX' + i);
+		dom_setText('OPT_CHKBOXLV' + i, 0);
+	}
 	// 糧村オプション
-	var checkbox = $a('//input[@id="OPT_KATEMURA"]');	checkbox[0].checked = false; // 糧村化
-	var textbox  = $a('//input[@id="OPT_SOUKO_MAX"]');	textbox[0].value = 0;
-	var checkbox = $a('//input[@id="OPT_SOUKO_DAISOUKO"]');	checkbox[0].checked = false;
+	dom_unchecked('OPT_KATEMURA'); // 糧村化
+	dom_setText('OPT_SOUKO_MAX', 0);
+	dom_unchecked('OPT_SOUKO_DAISOUKO');
 	// 宿舎オプション
-	var checkbox = $a('//input[@id="OPT_SHUKUSHA"]');	checkbox[0].checked = false; // 宿舎
-	var checkbox = $a('//input[@id="OPT_DAISHUKUSHA"]');checkbox[0].checked = false; // 大宿舎
+	dom_unchecked('OPT_SHUKUSHA'); // 宿舎
+	dom_unchecked('OPT_DAISHUKUSHA'); // 大宿舎
 	clearWaterwheelBox(); // 資源村オプション
-	// 宿舎村オプション
-	var checkbox = $a('//input[@id="OPT_DORM"]');		checkbox[0].checked = false; // 宿舎村化 2013.12.26
 	// 自動造兵
-	var checkbox = $a('//input[@id="OPT_BLD_SOL"]');	checkbox[0].checked = false;
+	dom_unchecked('OPT_BLD_SOL');
 	// 自動武器・防具強化
-	var checkbox = $a('//input[@id="OPT_BKBG_CHK"]');	checkbox[0].checked = false;
+	dom_unchecked('OPT_BKBG_CHK');
 	if (isClearRemoveBox) {
 		// 自動削除 2015.05.10
 		clearRemoveBox();
@@ -3104,74 +2944,74 @@ function clearInifacBox(isClearRemoveBox = true) {
 
 // 自動削除 2015.05.10
 function clearRemoveBox(){
-	var checkbox = $a('//input[@id="OPT_REMOVE"]'); 	checkbox[0].checked = false;
+	dom_unchecked('OPT_REMOVE');
 
-	for(var i=0; i<=26; i++){
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX'+i+'"]');  if(checkbox.length != 0) checkbox[0].checked = false;
-	var textbox  = $a('//input[@id="OPT_RM_CHKBOXLV'+i+'"]'); if(textbox.length != 0) textbox[0].value = 0;
+	for(var i=0; i<=28; i++){
+		dom_unchecked('OPT_RM_CHKBOX' + i);
+		dom_setText('OPT_RM_CHKBOXLV' + i);
 	}
 }
 
 function InitPreset_01(){	// 衝車研究まで
 	clearInifacBox();
 
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = true; 		// 鍛冶場
-	var checkbox = $a('//input[@id="OPT_CHKBOX8"]');	checkbox[0].checked = true; 		// 防具工場
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = true; 		// 練兵所
-	var checkbox = $a('//input[@id="OPT_CHKBOX14"]');	checkbox[0].checked = false;		// 兵器工房
-	var checkbox = $a('//input[@id="OPT_CHKBOX19"]');	checkbox[0].checked = true; 		// 研究所
+	dom_checked('OPT_CHKBOX7'); 		// 鍛冶場
+	dom_checked('OPT_CHKBOX8'); 		// 防具工場
+	dom_checked('OPT_CHKBOX9'); 		// 練兵所
+	dom_unchecked('OPT_CHKBOX14');		// 兵器工房
+	dom_checked('OPT_CHKBOX19'); 		// 研究所
 
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV7"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV8"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV9"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV14"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV19"]');	 textbox[0].value = "5";
+	dom_setText('OPT_CHKBOXLV7', 3);
+	dom_setText('OPT_CHKBOXLV8', 3);
+	dom_setText('OPT_CHKBOXLV9', 3);
+	dom_setText('OPT_CHKBOXLV14', 5);
+	dom_setText('OPT_CHKBOXLV19', 5);
 }
 
 function InitPreset_02(){	// 訓練所まで
 	clearInifacBox();
 
-	var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = true;		// 畑
-	var checkbox = $a('//input[@id="OPT_CHKBOX5"]');	checkbox[0].checked = true;		// 倉庫
-	var checkbox = $a('//input[@id="OPT_CHKBOX6"]');	checkbox[0].checked = true; 		// 銅雀台
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = true; 		// 鍛冶場
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = true; 		// 練兵所
-	var checkbox = $a('//input[@id="OPT_CHKBOX16"]');	checkbox[0].checked = true; 		// 訓練所
+	dom_checked('OPT_CHKBOX4');		// 畑
+	dom_checked('OPT_CHKBOX5');		// 倉庫
+	dom_checked('OPT_CHKBOX6');		// 銅雀台
+	dom_checked('OPT_CHKBOX7');		// 鍛冶場
+	dom_checked('OPT_CHKBOX9');		// 練兵所
+	dom_checked('OPT_CHKBOX16'); 	// 訓練所
 
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV4"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV5"]');	 textbox[0].value = "1";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV6"]');	 textbox[0].value = "7";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV7"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV9"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV16"]');	 textbox[0].value = "5";
+	dom_setText('OPT_CHKBOXLV4', 5);
+	dom_setText('OPT_CHKBOXLV5', 1);
+	dom_setText('OPT_CHKBOXLV6', 7);
+	dom_setText('OPT_CHKBOXLV7', 5);
+	dom_setText('OPT_CHKBOXLV9', 3);
+	dom_setText('OPT_CHKBOXLV16', 5);
 }
 
 function InitPreset_03(){	// 遠征訓練所まで
 	clearInifacBox();
 
-	var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = true;		// 畑
-	var checkbox = $a('//input[@id="OPT_CHKBOX5"]');	checkbox[0].checked = true;		// 倉庫
-	var checkbox = $a('//input[@id="OPT_CHKBOX6"]');	checkbox[0].checked = true; 		// 銅雀台
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = true; 		// 鍛冶場
-	var checkbox = $a('//input[@id="OPT_CHKBOX8"]');	checkbox[0].checked = true; 		// 防具工場
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = true; 		// 練兵所
-	var checkbox = $a('//input[@id="OPT_CHKBOX13"]');	checkbox[0].checked = true; 		// 宿舎
-	var checkbox = $a('//input[@id="OPT_CHKBOX16"]');	checkbox[0].checked = true; 		// 訓練所
-	var checkbox = $a('//input[@id="OPT_CHKBOX20"]');	checkbox[0].checked = true; 		// 大宿舎
-	var checkbox = $a('//input[@id="OPT_CHKBOX21"]');	checkbox[0].checked = true; 		// 遠征訓練所
-	var checkbox = $a('//input[@id="OPT_CHKBOX22"]');	checkbox[0].checked = true; 		// 見張り台
+	dom_checked('OPT_CHKBOX4');		// 畑
+	dom_checked('OPT_CHKBOX5');		// 倉庫
+	dom_checked('OPT_CHKBOX6');		// 銅雀台
+	dom_checked('OPT_CHKBOX7');		// 鍛冶場
+	dom_checked('OPT_CHKBOX8');		// 防具工場
+	dom_checked('OPT_CHKBOX9');		// 練兵所
+	dom_checked('OPT_CHKBOX13');	// 宿舎
+	dom_checked('OPT_CHKBOX16');	// 訓練所
+	dom_checked('OPT_CHKBOX20');	// 大宿舎
+	dom_checked('OPT_CHKBOX21');	// 遠征訓練所
+	dom_checked('OPT_CHKBOX22');	// 見張り台
 
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV4"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV5"]');	 textbox[0].value = "1";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV6"]');	 textbox[0].value = "7";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV7"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV8"]');	 textbox[0].value = "7";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV9"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV13"]');	 textbox[0].value = "15";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV16"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV20"]');	 textbox[0].value = "8";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV21"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV22"]');	 textbox[0].value = "8";
+	dom_setText('OPT_CHKBOXLV4', 5);
+	dom_setText('OPT_CHKBOXLV5', 1);
+	dom_setText('OPT_CHKBOXLV6', 7);
+	dom_setText('OPT_CHKBOXLV7', 5);
+	dom_setText('OPT_CHKBOXLV8', 7);
+	dom_setText('OPT_CHKBOXLV9', 3);
+	dom_setText('OPT_CHKBOXLV13', 15);
+	dom_setText('OPT_CHKBOXLV16', 5);
+	dom_setText('OPT_CHKBOXLV20', 8);
+	dom_setText('OPT_CHKBOXLV21', 5);
+	dom_setText('OPT_CHKBOXLV22', 8);
 }
 
 function InitShukushaVillage(cb){
@@ -3181,10 +3021,10 @@ function InitShukushaVillage(cb){
 	clearInifacBox();
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV5"]');	textbox[0].value = 1;	// 倉庫
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 1;	// 練兵所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV13"]');	textbox[0].value = 15;	// 宿舎
-	var checkbox= $a('//input[@id="OPT_CHKBOX13"]');	checkbox[0].checked = true;
+	dom_setText('OPT_CHKBOXLV5', 1);	// 倉庫
+	dom_setText('OPT_CHKBOXLV9', 1);	// 練兵所
+	dom_setText('OPT_CHKBOXLV13', 15);	// 宿舎
+	dom_checked('OPT_CHKBOX13');
 }
 
 function InitDaiShukushaVillage(cb){
@@ -3194,13 +3034,13 @@ function InitDaiShukushaVillage(cb){
 	clearInifacBox(false);
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV5"]');	textbox[0].value = 1;	// 倉庫
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 3;	// 練兵所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV13"]');	textbox[0].value = 15;	// 宿舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV8"]');	textbox[0].value = 7;	// 防具工場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV22"]');	textbox[0].value = 8;	// 見張り台
-	var textbox = $a('//input[@id="OPT_CHKBOXLV20"]');	textbox[0].value = 20;	// 大宿舎
-	var checkbox= $a('//input[@id="OPT_CHKBOX20"]');	checkbox[0].checked = true;
+	dom_setText('OPT_CHKBOXLV5', 1);	// 倉庫
+	dom_setText('OPT_CHKBOXLV9', 3);	// 練兵所
+	dom_setText('OPT_CHKBOXLV13', 15);	// 宿舎
+	dom_setText('OPT_CHKBOXLV8', 7);	// 防具工場
+	dom_setText('OPT_CHKBOXLV22', 8);	// 見張り台
+	dom_setText('OPT_CHKBOXLV20', 20);	// 大宿舎
+	dom_checked('OPT_CHKBOX20');
 }
 
 function InitSuishaVillage(cb){
@@ -3210,13 +3050,13 @@ function InitSuishaVillage(cb){
 	clearInifacBox();
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV0"]');	textbox[0].value = 10;	// 拠点
-	var textbox = $a('//input[@id="OPT_CHKBOXLV1"]');	textbox[0].value = 5;	// 伐採所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV2"]');	textbox[0].value = 5;	// 石切り場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV3"]');	textbox[0].value = 5;	// 製鉄所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV4"]');	textbox[0].value = 15;	// 畑
-	var textbox = $a('//input[@id="OPT_CHKBOXLV26"]');	textbox[0].value = 20;	// 大倉庫
-	var textbox = $a('//input[@id="OPT_CHKBOXLV6"]');	textbox[0].value = 10;	// 銅雀台
+	dom_setText('OPT_CHKBOXLV0', 10);	// 拠点
+	dom_setText('OPT_CHKBOXLV1', 5);	// 伐採所
+	dom_setText('OPT_CHKBOXLV2', 5);	// 石切り場
+	dom_setText('OPT_CHKBOXLV3', 5);	// 製鉄所
+	dom_setText('OPT_CHKBOXLV4', 15);	// 畑
+	dom_setText('OPT_CHKBOXLV26', 20);	// 大倉庫
+	dom_setText('OPT_CHKBOXLV6', 10);	// 銅雀台
 
 	return true;
 }
@@ -3228,23 +3068,23 @@ function InitFort(cb) {
 	clearInifacBox();
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV0"]');	textbox[0].value = 15;	// 拠点
-	var textbox = $a('//input[@id="OPT_CHKBOXLV21"]');	textbox[0].value = 20;	// 遠征訓練所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV12"]');	textbox[0].value = 15;	// 厩舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 10;	// 練兵所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV8"]');	textbox[0].value = 10;	// 防具工場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV7"]');	textbox[0].value = 10;	// 鍛冶場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV23"]');	textbox[0].value = 15;	// 斧兵舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV24"]');	textbox[0].value = 15;	// 双兵舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV25"]');	textbox[0].value = 15;	// 錐兵舎
+	dom_setText('OPT_CHKBOXLV0', 15);	// 拠点
+	dom_setText('OPT_CHKBOXLV21', 20);	// 遠征訓練所
+	dom_setText('OPT_CHKBOXLV12', 15);	// 厩舎
+	dom_setText('OPT_CHKBOXLV9', 10);	// 練兵所
+	dom_setText('OPT_CHKBOXLV8', 10);	// 防具工場
+	dom_setText('OPT_CHKBOXLV7', 10);	// 鍛冶場
+	dom_setText('OPT_CHKBOXLV23', 15);	// 斧兵舎
+	dom_setText('OPT_CHKBOXLV24', 15);	// 双兵舎
+	dom_setText('OPT_CHKBOXLV25', 15);	// 錐兵舎
 
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX5"]');	checkbox[0].checked = true;	// 倉庫
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX4"]');	checkbox[0].checked = true;	// 畑
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX6"]');	checkbox[0].checked = true;	// 銅雀台
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX7"]');	checkbox[0].checked = true;	// 鍛冶場
+	dom_checked('OPT_RM_CHKBOX5');	// 倉庫
+	dom_checked('OPT_RM_CHKBOX4');	// 畑
+	dom_checked('OPT_RM_CHKBOX6');	// 銅雀台
+	dom_checked('OPT_RM_CHKBOX7');	// 鍛冶場
 
-	var textbox = $a('//input[@id="OPT_BG_LV17"]');	textbox[0].value = 10;	// 重盾兵(防具)
-	var checkbox = $a('//input[@id="OPT_BKBG_CHK"]');	checkbox[0].checked = true;	// 自動武器・防具強化
+	dom_setText('OPT_BG_LV17', 10);	// 重盾兵(防具)
+	dom_checked('OPT_BKBG_CHK');	// 自動武器・防具強化
 
 	return true;
 }
@@ -3252,70 +3092,25 @@ function InitFort(cb) {
 // ここまで 2014.03.05 =============================================================================================================================================================
 // 残す資源量のクリア
 function clearInitRemainingRes(){
-	var textbox = $a('//input[@id="OPT_BLD_WOOD"]');  textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BLD_STONE"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BLD_IRON"]');  textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BLD_RICE"]');  textbox[0].value = 0;
+	dom_setText('OPT_BLD_WOOD');
+	dom_setText('OPT_BLD_STONE');
+	dom_setText('OPT_BLD_IRON');
+	dom_setText('OPT_BLD_RICE');
 }
 
 // 武器・防具強化レベルのクリア
 function clearInitArmsArmor(){
-
-	var textbox = $a('//input[@id="OPT_BK_LV1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV12"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV13"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV15"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV16"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV17"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV18"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV19"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV20"]'); textbox[0].value = 0;
-
-	var textbox = $a('//input[@id="OPT_BG_LV1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV10"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV11"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV12"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV13"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV15"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV16"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV17"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV18"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV19"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV20"]'); textbox[0].value = 0;
+	for (var i = 1; i <= 25; i++) {
+		dom_setText('OPT_BK_LV' + i);
+		dom_setText('OPT_BG_LV' + i);
+	}
 }
 
 // 造兵時作成単位初期化
 function clearInitSoldier(){
-
-	var textbox = $a('//input[@id="OPT_SOL_ADD1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD10"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD11"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD12"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD13"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD15"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD16"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD17"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD18"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD19"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD20"]');	textbox[0].value = 0;
+	for (var i = 1; i <= 25; i++) {
+		dom_setText('OPT_SOL_ADD' + i);
+	}
 }
 
 //建築対象施設表示HTML削除
@@ -3489,24 +3284,13 @@ function addIniBilderHtml() {
 		}, true);
 	typeDiv.appendChild(selectBox);
 
-	var options = new Array(
-		new Array("30sec" , LOAD_ROUND_TIME_30),
-		new Array("40sec" , LOAD_ROUND_TIME_40),
-		new Array("50sec" , LOAD_ROUND_TIME_50),
-		new Array("60sec" , LOAD_ROUND_TIME_60),
-		new Array("70sec" , LOAD_ROUND_TIME_70),
-		new Array("80sec" , LOAD_ROUND_TIME_80),
-		new Array("90sec" , LOAD_ROUND_TIME_90),
-		new Array("100sec", LOAD_ROUND_TIME_100),
-		new Array("110sec", LOAD_ROUND_TIME_110),
-		new Array("120sec", LOAD_ROUND_TIME_120),
-		new Array("130sec", LOAD_ROUND_TIME_130),
-		new Array("140sec", LOAD_ROUND_TIME_140),
-		new Array("150sec", LOAD_ROUND_TIME_150),
-		new Array("160sec", LOAD_ROUND_TIME_160),
-		new Array("170sec", LOAD_ROUND_TIME_170),
-		new Array("180sec", LOAD_ROUND_TIME_180)
-	);
+	// 巡回時間
+	// 運営側ライブラリ(Prototype.js等)の干渉により
+	// Array.from({ length: ... }) が正しく解釈できないことがあるため、標準の for ループを使用
+	const options = [];
+	for (let v = MIN_ROUND_TIME; v <= DEFAULT_ROUND_TIME; v += ROUND_TIME_STEP) {
+		options.push([`${v}sec`, v]);
+	}
 	for (var i = 0; i < options.length; i++) {
 		var elem = document.createElement("option");
 		elem.innerHTML = options[i][0];
@@ -3535,7 +3319,7 @@ function addIniBilderHtml() {
 	// 変換用市場表示
 	var shoplist = cloadData(HOST+"ShopList","[]",true,true);
 	if (shoplist.length != 0) {
-		shoplist.sort( function(a,b) { return parseInt(b[1],10) - parseInt(a[1],10);}); // 2015.05.23
+		shoplist.sort( function(a,b) { return parseInt(b.lv,10) - parseInt(a.lv,10);}); // 2015.05.23
 		var villages = loadVillages(HOST+PGNAME);
 		var nextIndex = -1;
 		for(var i=0; i<villages.length;i++){
@@ -3553,7 +3337,6 @@ function addIniBilderHtml() {
 			ABContainer.appendChild(ShopBox);
 		}
 	}
-	//document.getElementById("dispMode" + types[i]).value;
 
 	//拠点設定リンクの作成
 	var tbl = d.createElement("table");
@@ -3606,7 +3389,7 @@ function addIniBilderHtml() {
 
 			//各拠点の設定画面リンク
 			var vname = villages[i][IDX_BASE_NAME];
-			if(vname != ""){	// add 2012.09.06
+			if(vname != ""){
 				vId2 = villages[i][IDX_XY];
 
 				var td00 = d.createElement("div");
@@ -3641,57 +3424,31 @@ function addIniBilderHtml() {
 				tr.appendChild(actionsTd);
 				var actions = sortAction(villages[i][IDX_ACTIONS]);
 				var nowTime = new Date();
-				// 2013.12.19 ここから
+
 				var cntOldData = 0;
 				for (var j = actions.length -1; j > -1; j--) {
 					var actionDiv = createActionDiv(actions[j], nowTime, villages[i][IDX_XY], location.hostname);
 					if (!actionDiv) continue;
+
 					// 完了済みフラグのチェック
 					var actionTime = new Date(actions[j][IDX2_TIME]);
 					if (actionTime < nowTime) {
 						cntOldData += 1;		// 過去ログ件数カウント
+
 						if (cntOldData <= 5) {
 							// 過去ログ５件分は表示
-							actionDiv = createActionDiv(actions[j], nowTime, villages[i][IDX_XY], location.hostname);
 							actionsTd.appendChild(actionDiv);
 						} else {
-							// それ以外は削除
+							// 6件目以降の過去ログは削除
 							var key = location.hostname + DELIMIT1 + villages[i][IDX_XY] + DELIMIT1 + actions[j][IDX2_TIME];
-							var hosts = getTargetHosts();
-							for (var ii = 0; ii < hosts.length; ii++) {
-								var villages = loadVillages(hosts[ii] + PGNAME);
-								var exists = false;
-								villageLoop:
-								for (var i = 0; i < villages.length; i++) {
-									for (var j = 0; j < villages[i][IDX_ACTIONS].length; j++) {
-										var action = villages[i][IDX_ACTIONS][j];
-										var curKey = hosts[ii] + DELIMIT1 + villages[i][IDX_XY] + DELIMIT1 + action[IDX2_TIME];
-										if (key == curKey) {
-											exists = true;
-											villages[i][IDX_ACTIONS].splice(j, 1);
-											break villageLoop;
-										}
-									}
-								}
-
-								//見つかったら更新
-								if (exists) {
-									saveVillages(hosts[ii] + PGNAME, villages);
-									if ( getStayMode() ) {
-										closeIniBilderBox();
-										openIniBilderBox();
-									}
-									return;
-								}
-							}
+							deleteAction(key);
+							return;
 						}
 					} else {
 						// 現行ログの追加
-						actionDiv = createActionDiv(actions[j], nowTime, villages[i][IDX_XY], location.hostname);
 						actionsTd.appendChild(actionDiv);
 					}
 				}
-				// 2013.12.19 ここまで
 
 				//設定ボタン
 				var settingTd = document.createElement("td");
@@ -3714,13 +3471,13 @@ function addIniBilderHtml() {
 					var vId = this.getAttribute('vId');
 					openInifacBox(vId);
 				}, true);
-			}	// add 2012.09.06
+			}
 		}
 		saveVillages(HOST+PGNAME, villages);
 	}
 
 
-	//拠点作成状況の表示 2012.04.09
+	//拠点作成状況の表示
 	var tbl2 = d.createElement("table");
 	tbl2.style.border ="0px";
 	var lists = cloadData(HOST+"ReserveList", "[]", true, true);
@@ -3833,10 +3590,6 @@ function addIniBilderHtml() {
 }
 
 // 拠点巡回読込
-function loadAVCBox(){
-	OPT_CHKBOX_AVC = parseInt(GM_getValue(HOST+PGNAME+"AVC", ""),10);
-}
-
 function loadAVCBox2(tVID){
 	OPT_CHKBOX_AVC = GM_getValue(HOST+PGNAME+"OPT_CHKBOX_AVC_" + tVID, true);
 	return OPT_CHKBOX_AVC;
@@ -3844,47 +3597,18 @@ function loadAVCBox2(tVID){
 
 // @@@@ add 2011.09.07 @@@@
 function loadRoundTime() {
-	OPT_ROUND_TIME1 = GM_getValue(HOST+PGNAME+"OPT_ROUND_TIME1", LOAD_ROUND_TIME_180);
+	OPT_ROUND_TIME1 = GM_getValue(HOST+PGNAME+"OPT_ROUND_TIME1", DEFAULT_ROUND_TIME);
 	return OPT_ROUND_TIME1;
-}
-
-//数値を3ケタ区切りにする関数
-function SetPrice(price){
-	var num = new String(price).replace(/,/g, "");
-	while(num != (num = num.replace(/^(-?\d+)(\d{3})/, "$1,$2")));
-	return num;
-}
-
-// 拠点巡回保存
-function saveAVCBox(){
-	OPT_CHKBOX_AVC = cgetCheckBoxValue($("OPT_CHKBOX_AVC"));
-	GM_setValue(HOST+PGNAME+"AVC", OPT_CHKBOX_AVC);
-}
-function saveAVCBox2(tVID,flg){
-	GM_setValue(HOST+PGNAME+"AVC"+"_"+tVID, flg);
-
-	tidMain=setTimeout(function(){location.reload(false);},INTERVAL);
-}
-
-//施設建設必要資源読込
-function loadFacility(){
-}
-
-//施設建設必要資源保存
-function saveFacility(f){
 }
 
 //ステイタス取得HTML追加
 function addInifacHtml(vId) {
 
-// add 2011.09.27 設定画面移動 @@@@
+	// 設定画面移動
 	var popupLeft = GM_getValue(location.hostname + PGNAME + "_popup_left2", 10);
 	var popupTop = GM_getValue(location.hostname + PGNAME + "_popup_top2", 10);
 	if (popupLeft < 0) popupLeft = 0;
 	if (popupTop < 0) popupTop = 0;
-
-// end
-
 
 	//表示コンテナ作成
 	var ABfacContainer = d.createElement("div");
@@ -3906,23 +3630,24 @@ function addInifacHtml(vId) {
 	d.body.appendChild(ABfacContainer);
 
 	$e(ABfacContainer, "mousedown", function(event){
-				if( event.target != $("ABfacContainer")) {return false;}
-				g_MD="ABfacContainer";
-				g_MX=event.pageX-parseInt(this.style.left,10);
-				g_MY=event.pageY-parseInt(this.style.top,10);
-				event.preventDefault();});
+		if( event.target != $("ABfacContainer")) {return false;}
+		g_MD="ABfacContainer";
+		g_MX=event.pageX-parseInt(this.style.left,10);
+		g_MY=event.pageY-parseInt(this.style.top,10);
+		event.preventDefault();
+	});
 	$e(d, "mousemove", function(event){
-				if(g_MD != "ABfacContainer") return true;
-				var ABfacContainer = $("ABfacContainer");
-				if( !ABfacContainer ) return true;
-				var popupLeft = event.pageX - g_MX;
-				var popupTop  = event.pageY - g_MY;
-				ABfacContainer.style.left = popupLeft + "px";
-				ABfacContainer.style.top = popupTop + "px";
-				//ポップアップ位置を永続保存
-				GM_setValue(location.hostname + PGNAME + "_popup_left2", popupLeft);
-				GM_setValue(location.hostname + PGNAME + "_popup_top2", popupTop);
-				});
+		if(g_MD != "ABfacContainer") return true;
+		var ABfacContainer = $("ABfacContainer");
+		if( !ABfacContainer ) return true;
+		var popupLeft = event.pageX - g_MX;
+		var popupTop  = event.pageY - g_MY;
+		ABfacContainer.style.left = popupLeft + "px";
+		ABfacContainer.style.top = popupTop + "px";
+		//ポップアップ位置を永続保存
+		GM_setValue(location.hostname + PGNAME + "_popup_left2", popupLeft);
+		GM_setValue(location.hostname + PGNAME + "_popup_top2", popupTop);
+	});
 	$e(d, "mouseup", function(event){g_MD="";});
 
 	// ===== 作業拠点名 =====
@@ -3971,7 +3696,6 @@ function addInifacHtml(vId) {
 	var td11 = d.createElement("td");
 		td11.style.padding = "1px";
 		td11.colSpan = "3";
-		//td11.appendChild( createRadioBtn ( 'AC', '自動建築' ) );
 		ccreateCaptionText(td11, "dummy", "■ 自動建築", 0 );
 
 	var tr111 = d.createElement("tr");
@@ -4009,8 +3733,6 @@ function addInifacHtml(vId) {
 	Build_Box.appendChild(tr30);
 	tr30.appendChild(td31);
 
-//	ABfacContainer.appendChild(Build_Box);
-
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  0, " 拠点 　　　","中央の城・村・砦・要塞・城壁塔のLvを上げます。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  6, " 銅雀台 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td111, "Dummy" , "　", 0);
@@ -4019,23 +3741,23 @@ function addInifacHtml(vId) {
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  3, " 製鉄所 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  4, " 畑 　　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  5, " 倉庫 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
+	ccreateCheckBoxKai2(td111, "OPT_CHKBOX", 26, " 大倉庫 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td111, "Dummy" , "　", 0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  7, " 鍛冶場 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  8, " 防具工場 　","自動でLv上げをする建築物にチェックをしてください。",0);
-	ccreateText(td111, "Dummy" , "　", 0);
 
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX",  9, " 練兵所 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 10, " 兵舎 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 11, " 弓兵舎 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 12, " 厩舎 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 14, " 兵器工房 　","自動でLv上げをする建築物にチェックをしてください。",0);
+	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 27, " 禁衛府 　　","自動でLv上げをする建築物にチェックをしてください。",0);
+	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 28, " 重装兵舎 　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td112, "Dummy" , "　", 0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 13, " 宿舎 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 20, " 大宿舎 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td112, "Dummy" , "　", 0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 15, " 市場 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
-	ccreateText(td112, "Dummy" , "　", 0);
-	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 26, " 大倉庫 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 
 	ccreateCheckBoxKai2(td113, "OPT_CHKBOX", 16, " 訓練所 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td113, "OPT_CHKBOX", 21, " 遠征訓練所 ","自動でLv上げをする建築物にチェックをしてください。",0);
@@ -4055,7 +3777,7 @@ function addInifacHtml(vId) {
 	ccreateButton(td31, "遠征訓練",		"遠征訓練所までの設定にします。",			function() {InitPreset_03();});
 	ccreateButton(td31, "初期化",		"自動建設設定を消去します。",				function() {clearInifacBox();});
 
-	// ===== 自動削除 ===== 2015.05.10
+	// ===== 自動削除 =====
 	var Remove_Box = d.createElement("table");
 		Remove_Box.style.border = "solid 2px black";
 		Remove_Box.style.margin = "0px 4px 4px 0px";
@@ -4102,23 +3824,23 @@ function addInifacHtml(vId) {
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	3, " 製鉄所 　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	4, " 畑 　　　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	5, " 倉庫 　　　","自動で削除する建築物にチェックをしてください。",0,1);
+	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 26, " 大倉庫 　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateText(td00111, "Dummy" , "　", 0);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	7, " 鍛冶場 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	8, " 防具工場 　","自動で削除する建築物にチェックをしてください。",0,0);
-	ccreateText(td00111, "Dummy" , "　", 0);
 
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	9, " 練兵所 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 10, " 兵舎 　　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 11, " 弓兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 12, " 厩舎 　　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 14, " 兵器工房 　","自動で削除する建築物にチェックをしてください。",0,0);
+	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 27, " 禁衛府 　　","自動で削除する建築物にチェックをしてください。",0,0);
+	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 28, " 重装兵舎 　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateText(td00112, "Dummy" , "　", 0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 13, " 宿舎 　　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 20, " 大宿舎 　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateText(td00112, "Dummy" , "　", 0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 15, " 市場 　　　","自動で削除する建築物にチェックをしてください。",0,0);
-	ccreateText(td00112, "Dummy" , "　", 0);
-	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 26, " 大倉庫 　　","自動で削除する建築物にチェックをしてください。",0,1);
 
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 16, " 訓練所 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 21, " 遠征訓練所 ","自動で削除する建築物にチェックをしてください。",0,0);
@@ -4132,93 +3854,6 @@ function addInifacHtml(vId) {
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 23, " 斧兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 24, " 双兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 25, " 錘兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
-
-	// ===== 内政設定 =====
-	var Domestic_Box = d.createElement("table");
-		Domestic_Box.style.border = "solid 2px black";
-		Domestic_Box.style.margin = "0px 4px 4px 0px";
-		Domestic_Box.style.width = "100%";
-
-	var tr1 = d.createElement("tr");
-	var td1 = d.createElement("td");
-		td1.colSpan = 5;
-		td1.style.backgroundColor = COLOR_TITLE;
-		ccreateCaptionText(td1, "dummy", "■ 自動内政設定", 0 );
-
-	var tr2 = d.createElement("tr");
-		tr2.style.backgroundColor = COLOR_BACK;
-		tr2.style.border = "solid 1px black";
-
-	var td21 = d.createElement("td");
-		td21.style.padding = "2px";
-		td21.style.verticalAlign = "top";
-
-	var td22 = d.createElement("td");
-		td22.style.padding = "2px";
-		td22.style.verticalAlign = "top";
-
-	var td23 = d.createElement("td");
-		td23.style.padding = "2px";
-		td23.style.verticalAlign = "top";
-
-	var td24 = d.createElement("td");
-		td24.style.padding = "2px";
-		td24.style.verticalAlign = "top";
-
-	var td25 = d.createElement("td");
-		td25.style.padding = "2px";
-		td25.style.verticalAlign = "top";
-
-	Domestic_Box.appendChild(tr1);
-	tr1.appendChild(td1);
-	Domestic_Box.appendChild(tr2);
-	tr2.appendChild(td21);
-	tr2.appendChild(td22);
-	tr2.appendChild(td23);
-	tr2.appendChild(td24);
-	tr2.appendChild(td25);
-
-//	ABfacContainer.appendChild(Domestic_Box);
-
-	ccreateCheckBox(td21, "OPT_DOME1" , OPT_DOME[1] , " " + DASkill[1]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[1]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME2" , OPT_DOME[2] , " " + DASkill[2]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[2]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME16", OPT_DOME[16], " " + DASkill[16] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[16]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME12", OPT_DOME[12], " " + DASkill[12] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[12] + "）を発動します。", 0);
-	ccreateCheckBox(td25, "OPT_DOME13", OPT_DOME[13], " " + DASkill[13] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[13] + "）を発動します。", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME4" , OPT_DOME[4] , " " + DASkill[4]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[4]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME5" , OPT_DOME[5] , " " + DASkill[5]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[5]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME17", OPT_DOME[17], " " + DASkill[17] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[17]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME14", OPT_DOME[14], " " + DASkill[14] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[14] + "）を発動します。", 0);
-	ccreateCheckBox(td25, "OPT_DOME15", OPT_DOME[15], " " + DASkill[15] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[15] + "）を発動します。", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME7" , OPT_DOME[7] , " " + DASkill[7]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[7]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME8" , OPT_DOME[8] , " " + DASkill[8]	+ " ", "この都市に来たら、自動的に内政スキル（" + DASkill[8]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME18", OPT_DOME[18], " " + DASkill[18] + " ", "この都市に来たら、自動的に内政スキル（" + DASkill[18]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME19", OPT_DOME[19], " " + DASkill[19], "この都市に来たら、自動的に内政スキル（" + DASkill[19] + "）を発動します。", 0);
-	ccreateCheckBox(td25, "OPT_DOME20", OPT_DOME[20], " " + DASkill[20], "この都市に来たら、自動的に内政スキル（" + DASkill[20] + "）を発動します。", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME10", OPT_DOME[10], " " + DASkill[10], "この都市に来たら、自動的に内政スキル（" + DASkill[10]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME11", OPT_DOME[11], " " + DASkill[11], "この都市に来たら、自動的に内政スキル（" + DASkill[11] + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME38", OPT_DOME[38], " " + DASkill[38], "この都市に来たら、自動的に内政スキル（" + DASkill[38] + "）を発動します。", 0);
-		ccreateText(td24, "Dummy" , "　", 0);
-		ccreateText(td25, "Dummy" , "　", 0);
-
-		ccreateText(td21, "Dummy" , "　", 0);
-	ccreateCheckBox(td23, "OPT_DOME6",	OPT_DOME[6],  " " + DASkill[6], "この都市に来たら、自動的に内政スキル（" + DASkill[6]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME3",	OPT_DOME[3],  " " + DASkill[3], "この都市に来たら、自動的に内政スキル（" + DASkill[3]  + "）を発動します。", 0);
-	ccreateCheckBox(td24, "OPT_DOME9",	OPT_DOME[9],  " " + DASkill[9], "この都市に来たら、自動的に内政スキル（" + DASkill[9]  + "）を発動します。", 0);
-		ccreateText(td25, "Dummy" , "　", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME37", OPT_DOME[37], " " + DASkill[37], "この都市に来たら、自動的に内政スキル（" + DASkill[37]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME21", OPT_DOME[21], " " + DASkill[21], "この都市に来たら、自動的に内政スキル（" + DASkill[21]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME22", OPT_DOME[22], " " + DASkill[22], "この都市に来たら、自動的に内政スキル（" + DASkill[22]  + "）を発動します。", 0);
-		ccreateText(td24, "Dummy" , "　", 0);
-		ccreateText(td25, "Dummy" , "　", 0);
-
-	ccreateCheckBox(td21, "OPT_DOME23", OPT_DOME[23], " " + DASkill[23], "この都市に来たら、自動的に内政スキル（" + DASkill[23]  + "）を発動します。", 0);
-	ccreateCheckBox(td22, "OPT_DOME24", OPT_DOME[24], " " + DASkill[24], "この都市に来たら、自動的に内政スキル（" + DASkill[24]  + "）を発動します。", 0);
-	ccreateCheckBox(td23, "OPT_DOME39", OPT_DOME[39], " " + DASkill[39], "この都市に来たら、自動的に内政スキル（" + DASkill[39]  + "）を発動します。", 0);
 
 	// ===== 糧変換設定 =====
 
@@ -4252,17 +3887,15 @@ function addInifacHtml(vId) {
 	tr311.appendChild(td311);
 	tr311.appendChild(td312);
 
-//	ABfacContainer.appendChild(Market_Box);
+	ccreateTextBox(td311, "OPT_RISE_MAX",	OPT_RISE_MAX,					"自動変換開始量 ",	"自動で糧を他の資源に変換し始める量指定します。", 9, 5);
+	ccreateTextBox(td311, "OPT_TO_WOOD",	OPT_TO_WOOD,					"木に変換する量 ",	"自動で木に変換する糧の量を指定します。", 9, 5);
+	ccreateTextBox(td311, "OPT_TO_STONE",	OPT_TO_STONE,					"石に変換する量 ",	"自動で石に変換する糧の量を指定します。", 9, 5);
+	ccreateTextBox(td311, "OPT_TO_IRON",	OPT_TO_IRON,					"鉄に変換する量 ",	"自動で鉄に変換する糧の量を指定します。", 9, 5);
 
-	ccreateTextBox(td311, "OPT_RISE_MAX",		OPT_RISE_MAX,										"自動変換開始量 ",	"自動で糧を他の資源に変換し始める量指定します。", 9, 5);
-	ccreateTextBox(td311, "OPT_TO_WOOD",		OPT_TO_WOOD,										"木に変換する量 ",	"自動で木に変換する糧の量を指定します。", 9, 5);
-	ccreateTextBox(td311, "OPT_TO_STONE",		OPT_TO_STONE,										"石に変換する量 ",	"自動で石に変換する糧の量を指定します。", 9, 5);
-	ccreateTextBox(td311, "OPT_TO_IRON",		OPT_TO_IRON,										"鉄に変換する量 ",	"自動で鉄に変換する糧の量を指定します。", 9, 5);
-
-	ccreateComboBox(td312, "OPT_ICHIBA_PA", OPT_ICHIBA_PATS, OPT_ICHIBA_PA, "変換パターン　 ",		"平均変換：糧が一定量になった際に指定している一番少ない資源へ変換します。\n一括変換：糧が一定量になった際に指定してある資源を指定値変換します。\nスマート変換：糧が一定量になった際に保有資源が均一になるよう一括変換します。\n余剰分変換：糧が一定量になった際に超過分を他資源が均一になるよう一括変換します。",5);
-	ccreateTextBox(td312, "OPT_MAX_WOOD",	OPT_MAX_WOOD,											"木の最大保持量 ",	"木の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
-	ccreateTextBox(td312, "OPT_MAX_STONE",	OPT_MAX_STONE,									"石の最大保持量 ",	"石の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
-	ccreateTextBox(td312, "OPT_MAX_IRON",	OPT_MAX_IRON,											"鉄の最大保持量 ",	"鉄の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
+	ccreateComboBox(td312, "OPT_ICHIBA_PA", OPT_ICHIBA_PATS, OPT_ICHIBA_PA, "変換パターン　 ",	"平均変換：糧が一定量になった際に指定している一番少ない資源へ変換します。\n一括変換：糧が一定量になった際に指定してある資源を指定値変換します。\nスマート変換：糧が一定量になった際に保有資源が均一になるよう一括変換します。\n余剰分変換：糧が一定量になった際に超過分を他資源が均一になるよう一括変換します。",5);
+	ccreateTextBox(td312, "OPT_MAX_WOOD",	OPT_MAX_WOOD,					"木の最大保持量 ",	"木の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
+	ccreateTextBox(td312, "OPT_MAX_STONE",	OPT_MAX_STONE,					"石の最大保持量 ",	"石の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
+	ccreateTextBox(td312, "OPT_MAX_IRON",	OPT_MAX_IRON,					"鉄の最大保持量 ",	"鉄の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
 
 	// ===== 寄付設定 =====
 
@@ -4276,7 +3909,6 @@ function addInifacHtml(vId) {
 		tr400.style.backgroundColor =COLOR_TITLE;
 
 	var td401 = d.createElement("td");
-//		td401.style.padding = "2px";
 		ccreateCheckBox(td401, "OPT_KIFU", OPT_KIFU, " 軍費貯蓄", "この都市に来たら、自動的に軍費貯蓄します。", 0);
 
 	var tr411 = d.createElement("tr");
@@ -4312,8 +3944,8 @@ function addInifacHtml(vId) {
 			if (cb) cb.checked = true;
 
 			// 畑
-			var textbox  = $a('//input[@id="OPT_CHKBOXLV4"]'); textbox[0].value = 15;
-			var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = true;
+			dom_setText('OPT_CHKBOXLV4', 15);
+			dom_checked('OPT_CHKBOX4');
 
 			return true;
 		});
@@ -4477,8 +4109,6 @@ function addInifacHtml(vId) {
 		tr821.appendChild(td829);
 		tr821.appendChild(td830);
 
-//	ABfacContainer.appendChild(Soldier_Box);
-
 	ccreateText(td811, "dummy", "　", 0 );
 	ccreateText(td812, "dummy", "槍兵", 0 );
 	ccreateText(td813, "dummy", "弓兵", 0 );
@@ -4511,16 +4141,6 @@ function addInifacHtml(vId) {
 	ccreateTextBox(td818,"OPT_SOL_ADD18", OPT_SOL_ADD[18],"","戦斧兵の作成単位",7,0);
 	ccreateTextBox(td819,"OPT_SOL_ADD19", OPT_SOL_ADD[19],"","双剣兵の作成単位",7,0);
 	ccreateTextBox(td820,"OPT_SOL_ADD20", OPT_SOL_ADD[20],"","大錘兵の作成単位",7,0);
-
-//	ccreateText(td811, "dummy", "　", 0 );
-//	ccreateText(td812, "dummy", "　", 0 );
-//	ccreateText(td813, "dummy", "　", 0 );
-//	ccreateText(td814, "dummy", "　", 0 );
-//	ccreateText(td815, "dummy", "　", 0 );
-//	ccreateText(td816, "dummy", "　", 0 );
-//	ccreateText(td817, "dummy", "　", 0 );
-//	ccreateText(td818, "dummy", "　", 0 );
-//	ccreateText(td819, "dummy", "　", 0 );
 
 	ccreateText(td821, "dummy", "　", 0 );
 	ccreateText(td822, "dummy", "剣兵", 0 );
@@ -4576,21 +4196,21 @@ function addInifacHtml(vId) {
 		td91.style.padding = "3px";
 
 	var tr911 = d.createElement("tr");
-	var td911 = d.createElement("td");		td911.style.padding = "3px";		td911.style.verticalAlign = "bottom";
-	var td912 = d.createElement("td");		td912.style.padding = "3px";		td912.style.verticalAlign = "top";	td912.style.textAlign = "center";
-	var td913 = d.createElement("td");		td913.style.padding = "3px";		td913.style.verticalAlign = "top";	td913.style.textAlign = "center";
-	var td914 = d.createElement("td");		td914.style.padding = "3px";		td914.style.verticalAlign = "top";	td914.style.textAlign = "center";
-	var td915 = d.createElement("td");		td915.style.padding = "3px";		td915.style.verticalAlign = "top";	td915.style.textAlign = "center";
-	var td916 = d.createElement("td");		td916.style.padding = "3px";		td916.style.verticalAlign = "top";	td916.style.textAlign = "center";
-	var td917 = d.createElement("td");		td917.style.padding = "3px";		td917.style.verticalAlign = "top";	td917.style.textAlign = "center";
-	var td918 = d.createElement("td");		td918.style.padding = "3px";		td918.style.verticalAlign = "top";	td918.style.textAlign = "center";
-	var td919 = d.createElement("td");		td919.style.padding = "3px";		td919.style.verticalAlign = "top";	td919.style.textAlign = "center";
-	var td920 = d.createElement("td");		td920.style.padding = "3px";		td920.style.verticalAlign = "top";	td920.style.textAlign = "center";
-	var td921 = d.createElement("td");		td921.style.padding = "3px";		td921.style.verticalAlign = "top";	td921.style.textAlign = "center";
-	var td922 = d.createElement("td");		td922.style.padding = "3px";		td922.style.verticalAlign = "top";	td922.style.textAlign = "center";
-	var td923 = d.createElement("td");		td923.style.padding = "3px";		td923.style.verticalAlign = "top";	td923.style.textAlign = "center";
-	var td924 = d.createElement("td");		td924.style.padding = "3px";		td924.style.verticalAlign = "top";	td924.style.textAlign = "center";
-	var td925 = d.createElement("td");		td925.style.padding = "3px";		td925.style.verticalAlign = "top";	td925.style.textAlign = "center";
+	var td911 = d.createElement("td");	td911.style.padding = "3px";	td911.style.verticalAlign = "bottom";
+	var td912 = d.createElement("td");	td912.style.padding = "3px";	td912.style.verticalAlign = "top";	td912.style.textAlign = "center";
+	var td913 = d.createElement("td");	td913.style.padding = "3px";	td913.style.verticalAlign = "top";	td913.style.textAlign = "center";
+	var td914 = d.createElement("td");	td914.style.padding = "3px";	td914.style.verticalAlign = "top";	td914.style.textAlign = "center";
+	var td915 = d.createElement("td");	td915.style.padding = "3px";	td915.style.verticalAlign = "top";	td915.style.textAlign = "center";
+	var td916 = d.createElement("td");	td916.style.padding = "3px";	td916.style.verticalAlign = "top";	td916.style.textAlign = "center";
+	var td917 = d.createElement("td");	td917.style.padding = "3px";	td917.style.verticalAlign = "top";	td917.style.textAlign = "center";
+	var td918 = d.createElement("td");	td918.style.padding = "3px";	td918.style.verticalAlign = "top";	td918.style.textAlign = "center";
+	var td919 = d.createElement("td");	td919.style.padding = "3px";	td919.style.verticalAlign = "top";	td919.style.textAlign = "center";
+	var td920 = d.createElement("td");	td920.style.padding = "3px";	td920.style.verticalAlign = "top";	td920.style.textAlign = "center";
+	var td921 = d.createElement("td");	td921.style.padding = "3px";	td921.style.verticalAlign = "top";	td921.style.textAlign = "center";
+	var td922 = d.createElement("td");	td922.style.padding = "3px";	td922.style.verticalAlign = "top";	td922.style.textAlign = "center";
+	var td923 = d.createElement("td");	td923.style.padding = "3px";	td923.style.verticalAlign = "top";	td923.style.textAlign = "center";
+	var td924 = d.createElement("td");	td924.style.padding = "3px";	td924.style.verticalAlign = "top";	td924.style.textAlign = "center";
+	var td925 = d.createElement("td");	td925.style.padding = "3px";	td925.style.verticalAlign = "top";	td925.style.textAlign = "center";
 
 	Blacksmith_Box.appendChild(tr900);
 		tr900.appendChild(td900);
@@ -4686,8 +4306,52 @@ function addInifacHtml(vId) {
 	ccreateTextBox(td917,"OPT_BG_LV13", OPT_BG_LV[13],"","投石機の防具レベル",7,0);
 	ccreateTextBox(td918,"OPT_BG_LV10", OPT_BG_LV[10],"","斥候の防具レベル",7,0);
 	ccreateTextBox(td919,"OPT_BG_LV11", OPT_BG_LV[11],"","斥候騎兵の防具レベル",7,0);
-	ccreateButton(td920, "初期化", "武器・防具の設定レベルを消去します。", function() {clearInitArmsArmor();});
+	ccreateText(td920, "dummy", "　", 0 );
 
+	// 3段目（天兵4兵種）を追加
+	ccreateText(td911, "dummy", "　", 0 );
+	ccreateText(td912, "dummy", "　", 0 );
+	ccreateText(td913, "dummy", "　", 0 );
+	ccreateText(td914, "dummy", "　", 0 );
+	ccreateText(td915, "dummy", "　", 0 );
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
+	ccreateText(td920, "dummy", "　", 0 );
+
+	ccreateText(td911, "dummy", "　", 0 );
+	ccreateText(td912, "dummy", "重装槍兵", 0 );
+	ccreateText(td913, "dummy", "重装弓兵", 0 );
+	ccreateText(td914, "dummy", "重装騎兵", 0 );
+	ccreateText(td915, "dummy", "禁軍兵", 0 );
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
+	ccreateText(td920, "dummy", "　", 0 );
+
+	ccreateText(td911, "dummy", "武器レベル", 0 );
+	ccreateTextBox(td912,"OPT_BK_LV21", OPT_BK_LV[21],"","重装槍兵の武器レベル",7,0);
+	ccreateTextBox(td913,"OPT_BK_LV23", OPT_BK_LV[23],"","重装弓兵の武器レベル",7,0);
+	ccreateTextBox(td914,"OPT_BK_LV22", OPT_BK_LV[22],"","重装騎兵の武器レベル",7,0);
+	ccreateTextBox(td915,"OPT_BK_LV24", OPT_BK_LV[24],"","禁軍兵の武器レベル",7,0);
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
+	ccreateText(td920, "dummy", "　", 0 );
+
+	ccreateText(td911, "dummy", "防具レベル", 0 );
+	ccreateTextBox(td912,"OPT_BG_LV21", OPT_BG_LV[21],"","重装槍兵の防具レベル",7,0);
+	ccreateTextBox(td913,"OPT_BG_LV23", OPT_BG_LV[23],"","重装弓兵の防具レベル",7,0);
+	ccreateTextBox(td914,"OPT_BG_LV22", OPT_BG_LV[22],"","重装騎兵の防具レベル",7,0);
+	ccreateTextBox(td915,"OPT_BG_LV24", OPT_BG_LV[24],"","禁軍兵の防具レベル",7,0);
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
+	ccreateButton(td920, "初期化", "武器・防具の設定レベルを消去します。", function() {clearInitArmsArmor();});
 
 	// ===== 残す資源量 ====
 
@@ -4756,69 +4420,6 @@ function addInifacHtml(vId) {
 	var btn = ccreateButton(tda15, "初期化", "残す資源量の設定内容を消去します。", function() {clearInitRemainingRes();},54,0);
 	q$(btn).before("　　");
 
-	// ===== 宿舎村設定 ===== 2013.12.26
-	var dorm_Box = d.createElement("table");
-		dorm_Box.style.margin = "0px 4px 4px 0px";
-		dorm_Box.style.border ="solid 2px black";
-		dorm_Box.style.width = "100%";
-		dorm_Box.style.display = "none";
-
-	var trc10 = d.createElement("tr");
-		trc10.style.border = "solid 1px black";
-		trc10.style.backgroundColor =COLOR_TITLE;
-
-	var tdc10 = d.createElement("td");
-		tdc10.style.padding = "1px";
-		ccreateCheckBox(tdc10,"OPT_DORM", OPT_DORM, " 宿舎村化", "この都市を宿舎村にする。平地に宿舎・倉庫・鍛冶場を建てる。",0);
-
-	var trc11 = d.createElement("tr");
-		trc11.style.border = "solid 1px black";
-		trc11.style.backgroundColor =COLOR_BACK;
-
-	var tdc11 = d.createElement("td");
-		tdc11.style.padding = "3px";
-		tdc11.style.verticalAlign = "top";
-
-	ccreateText(tdc11, "dummy", "宿舎村を建設します。", 0 );
-	ccreateText(tdc11, "dummy", "練兵所Lv3がある場合は鍛冶場を建設します。", 0 );
-
-	dorm_Box.appendChild(trc10);
-	dorm_Box.appendChild(trc11);
-	trc10.appendChild(tdc10);
-	trc11.appendChild(tdc11);
-
-	// ===== チュートリアル設定 =====
-
-	var tut_Box = d.createElement("table");
-		tut_Box.style.margin = "0px 4px 4px 0px";
-		tut_Box.style.border ="solid 2px black";
-		tut_Box.style.width = "100%";
-		tut_Box.style.display = "none";
-
-	var trb10 = d.createElement("tr");
-		trb10.style.border = "solid 1px black";
-		trb10.style.backgroundColor =COLOR_TITLE;
-
-	var tdb10 = d.createElement("td");
-		tdb10.style.padding = "1px";
-		tdb10.appendChild( createRadioBtn ( 'TU', '自動チュートリアル' ) );
-
-	var trb11 = d.createElement("tr");
-		trb11.style.border = "solid 1px black";
-		trb11.style.backgroundColor =COLOR_BACK;
-
-	var tdb11 = d.createElement("td");
-		tdb11.style.padding = "3px";
-		tdb11.style.verticalAlign = "top";
-
-	ccreateText(tdb11, "dummy", "チュートリアルを完遂します。", 0 );
-	ccreateText(tdb11, "dummy", "最初に武将の出兵・ステータス割振り。内政武将の設定をお願いします。", 0 );
-
-	tut_Box.appendChild(trb10);
-	tut_Box.appendChild(trb11);
-	trb10.appendChild(tdb10);
-	trb11.appendChild(tdb11);
-
 	// ===== 確認 ====
 
 	var Operation_Box = d.createElement("table");
@@ -4836,7 +4437,6 @@ function addInifacHtml(vId) {
 		q$(this).attr("value","保存中");
 		q$(this).attr("id","AFSaveButton");
 		SaveInifacBox(ABfacContainer.getAttribute('vId'));
-		//alert("保存しました");
 		setTimeout(function(){ q$("#AFSaveButton").attr("value","保存"); },200);
 	});
 	ccreateButton(td711, "閉じる", "設定内容を保存せず閉じます", function() {
@@ -4852,7 +4452,6 @@ function addInifacHtml(vId) {
 
 	if (vId == villages[0][IDX_XY]) {
 		ccreateButton(td711, "市場情報初期化", "市場情報を初期化します", function() {
-
 			csaveData(HOST+"ShopList",[],true,true);
 			closeIniBilderBox();
 			openIniBilderBox();
@@ -4870,19 +4469,8 @@ function addInifacHtml(vId) {
 		td001.style.verticalAlign = "top";
 		td001.style.width = "auto";
 
-		td001.appendChild(Build_Box);
-
-		// 本拠地かどうか
-		if (vId == villages[0][IDX_XY]) {
-			td001.appendChild(tut_Box); 				// 2013.12.18
-		}
-
-		td001.appendChild(Domestic_Box);
-
-		// 本拠地かどうか
-		if (vId == villages[0][IDX_XY]) {
-			td001.appendChild(Market_Box);
-		}
+		td001.appendChild(Build_Box);  // 自動建築
+		td001.appendChild(Remove_Box); // 自動削除
 
 
 	var td002 = d.createElement("td");	// 右枠
@@ -4890,29 +4478,16 @@ function addInifacHtml(vId) {
 		td002.style.paddingLeft = "4px";
 		td002.style.width = "Auto";
 
-
 		td002.appendChild(Field_Box);		// 糧村化設定
 		td002.appendChild(SDorm_Box);		// 宿舎化
 		td002.appendChild(Waterwheel_Box);	// 資源村
-		td002.appendChild(dorm_Box);		// 宿舎村化設定 2013.12.26
+		td002.appendChild(Contribution_Box); // 軍費貯蓄
+		td002.appendChild(Storage_Box);		// 残す資源量
 
-
-		td002.appendChild(Contribution_Box);
-		td002.appendChild(Storage_Box);
-		td002.appendChild(Remove_Box); // 2015.05.10
-
-	// 中段
-	var tbl010 = d.createElement("table");
-		tbl010.style.border = "solid 0px red";
-
-	var tr010 = d.createElement("tr");
-		tr010.style.verticalAlign = "top";
-
-	var td011 = d.createElement("td");
-
-	var td012 = d.createElement("td");
-
-	var td013 = d.createElement("td");
+		// 本拠地のみ
+		if (vId == villages[0][IDX_XY]) {
+			td002.appendChild(Market_Box);
+		}
 
 	//	レイアウト
 
@@ -4921,35 +4496,10 @@ function addInifacHtml(vId) {
 		tr000.appendChild(td001);
 		tr000.appendChild(td002);
 
-	ABfacContainer.appendChild(tbl010);
-		tbl010.appendChild(tr010);
-		tr010.appendChild(td011);
-		tr010.appendChild(td012);
-		tr010.appendChild(td013);
-
 	ABfacContainer.appendChild(Soldier_Box);
 	ABfacContainer.appendChild(Blacksmith_Box);
 	ABfacContainer.appendChild(Operation_Box);
 
-}
-
-// ラジオボタン生成 @@@@ add 2011.09.06
-function createRadioBtn ( value, txt ) {
-	var radioLabel = document.createElement('label');
-	radioLabel.style.display = 'inline-block';
-	radioLabel.style.margin = '0 5px 0 0';
-	radioLabel.style.padding = '0px';
-	radioLabel.addEventListener ( 'click', function(){ OPT_BLD = value;}, true );
-	var radioLabelText = document.createTextNode(" " + txt);
-	var radioButton = document.createElement('input');
-	radioButton.type = 'radio';
-	radioButton.name = 'tweetOpt';
-	radioButton.value = value;
-	radioButton.style.verticalAlign = "top";
-	if ( OPT_BLD == value ) radioButton.checked = true;
-	radioLabel.appendChild( radioButton );
-	radioLabel.appendChild( radioLabelText );
-	return radioLabel;
 }
 
 //拠点単位の設定の保存（XY MAX_LV CheckData)
@@ -4978,52 +4528,9 @@ function SaveInifacBox(vId){
 	strSave += cgetTextBoxValue($("OPT_RISE_KIFU_MAX")) + DELIMIT2;
 	strSave += cgetTextBoxValue($("OPT_RISE_KIFU")) + DELIMIT2; //自動内政用に修正
 
-	//自動内政用 by nottisan ここから追加
-	// ＠＠　追加　＠＠
 	strSave += cgetComboBoxValue($("OPT_ICHIBA_PA")) + DELIMIT2; //市場での変換パターンフラグ
-	try {
-		strSave += cgetCheckBoxValue($("OPT_DOME1")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME2")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME3")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME4")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME5")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME6")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME7")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME8")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME9")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME10")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME11")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME12")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME13")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME14")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME15")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME16")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME17")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME18")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME19")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME20")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME21")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME22")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME23")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME24")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME25")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME26")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME27")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME28")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME29")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME30")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME31")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME32")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME33")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME34")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME35")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME36")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME37")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME38")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME39")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME40")) + DELIMIT2; //内政使用するかのフラグ
-	} catch(e) {
-		strSave += 0 + DELIMIT2; //内政使用するかのフラグ
+	for(i=1; i<=40;i++) {
+		strSave += 0 + DELIMIT2; //(removed)内政使用するかのフラグ
 	}
 	// 施設ごとの建設レベル保存用
 	for(i=0; i<=22;i++) {
@@ -5081,7 +4588,7 @@ function SaveInifacBox(vId){
 		}
 	}
 	strSave += cgetCheckBoxValue($("OPT_BKBG_CHK")) + DELIMIT2; 		//自動武器・防具強化するかのフラグ
-	strSave += cgetCheckBoxValue($("OPT_DORM")) + DELIMIT2; 		// 宿舎村 2013.12.26
+	strSave += "0" + DELIMIT2; 		// (removed) OPT_DORM の位置合わせ用ダミー
 
 	// 自動削除 2015.05.10
 	strSave += cgetCheckBoxValue($("OPT_REMOVE")) + DELIMIT2;
@@ -5095,12 +4602,12 @@ function SaveInifacBox(vId){
 	}
 
 	// 水車村 2015.05.23
-	strSave += cgetCheckBoxValue($("OPT_1112MURA")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_0001S5MURA")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAN")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAE")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAW")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAS")) + DELIMIT2; // (removed)
+	strSave += 0 + DELIMIT2; // (removed) OPT_1112MURA
+	strSave += 0 + DELIMIT2; // (removed) OPT_0001S5MURA
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAN
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAE
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAW
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAS
 	strSave += cgetCheckBoxValue($("OPT_1111Q1MURA")) + DELIMIT2; // (removed) OPT_0001S7MURA -> OPT_1111Q1MURA
 	strSave += cgetCheckBoxValue($("OPT_1111Q2MURA")) + DELIMIT2; // (removed) OPT_0001S3MURA -> OPT_1111Q2MURA
 	strSave += cgetCheckBoxValue($("OPT_S9YOUSAI")) + DELIMIT2; // (removed) OPT_0000S8MURA -> OPT_S9YOUSAI
@@ -5108,53 +4615,51 @@ function SaveInifacBox(vId){
 	strSave += cgetCheckBoxValue($("OPT_SHUKUSHA")) + DELIMIT2;
 	strSave += cgetCheckBoxValue($("OPT_DAISHUKUSHA")) + DELIMIT2;
 
-	strSave += cgetCheckBoxValue($("OPT_PLANT9MURA74")) + DELIMIT2; // (removed)
-
-	strSave += cgetCheckBoxValue($("OPT_1111S4MURA")) + DELIMIT2; // (removed)
-
-	strSave += cgetCheckBoxValue($("OPT_0000S6MURA")) + DELIMIT2; // (removed)
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT9MURA74
+	strSave += 0 + DELIMIT2; // (removed) OPT_1111S4MURA
+	strSave += 0 + DELIMIT2; // (removed) OPT_0000S6MURA
 
 	// @2019.01.10: 戦斧兵,双剣兵,大錘兵の武器LV/防具LV
-	for (i=18;i<21;i++){
+	for (i=18;i<=20;i++){
 		var opt = $("OPT_BK_LV" + i);
-		if (cgetTextBoxValue(opt) > 10) { // 10上限
-			strSave += "10" + DELIMIT2;
-		} else {
-			strSave += cgetTextBoxValue(opt) + DELIMIT2;
-		}
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
 	}
-	for (i=18;i<21;i++){
+	for (i=18;i<=20;i++){
 		var opt = $("OPT_BG_LV" + i);
-		if (cgetTextBoxValue(opt) > 10) { // 10上限
-			strSave += "10" + DELIMIT2;
-		} else {
-			strSave += cgetTextBoxValue(opt) + DELIMIT2;
-		}
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
 	}
 
 	// 斧、双、錘、大倉庫
 	strSave += cgetCheckBoxValue($("OPT_SOUKO_DAISOUKO")) + DELIMIT2;
 	for(i=23; i<=26;i++){
-		var opt1 = $("OPT_CHKBOX"+i);
-		strSave += cgetCheckBoxValue(opt1) + DELIMIT2;
-
-		var opt2 = $("OPT_CHKBOXLV" + i);
-		strSave += cgetTextBoxValue(opt2) + DELIMIT2;
-
-		var opt3 = $("OPT_RM_CHKBOX"+i);
-		strSave += cgetCheckBoxValue(opt3) + DELIMIT2;
-
-		var opt4 = $("OPT_RM_CHKBOXLV" + i);
-		strSave += cgetTextBoxValue(opt4) + DELIMIT2;
+		strSave += cgetCheckBoxValue($("OPT_CHKBOX"+i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_CHKBOXLV" + i)) + DELIMIT2;
+		strSave += cgetCheckBoxValue($("OPT_RM_CHKBOX"+i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_RM_CHKBOXLV" + i)) + DELIMIT2;
+	}
+	for (i=18;i<=20;i++){
+		strSave += cgetTextBoxValue($("OPT_SOL_MAX" + i)) + DELIMIT2;
+	}
+	for (i=18;i<=20;i++){
+		strSave += cgetTextBoxValue($("OPT_SOL_ADD" + i)) + DELIMIT2;
 	}
 
-	for (i=18;i<21;i++){
-		var opt = $("OPT_SOL_MAX" + i);
-		strSave += cgetTextBoxValue(opt) + DELIMIT2;
+	// 禁衛府(27)、重装兵舎(28)
+	for (i = 27; i <= 28; i++) {
+		strSave += cgetCheckBoxValue($("OPT_CHKBOX" + i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_CHKBOXLV" + i)) + DELIMIT2;
+		strSave += cgetCheckBoxValue($("OPT_RM_CHKBOX" + i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_RM_CHKBOXLV" + i)) + DELIMIT2;
 	}
-	for (i=18;i<21;i++){
-		var opt = $("OPT_SOL_ADD" + i);
-		strSave += cgetTextBoxValue(opt) + DELIMIT2;
+
+	// 天兵4兵種（重装槍兵:21, 重装騎兵:22, 重装弓兵:23, 禁軍兵:24）の武器LV/防具LV
+	for (i = 21; i <= 24; i++) {
+		var opt = $("OPT_BK_LV" + i);
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
+	}
+	for (i = 21; i <= 24; i++) {
+		var opt = $("OPT_BG_LV" + i);
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
 	}
 
 	// save
@@ -5175,18 +4680,16 @@ debugLog("=== Start Load_OPT ===");
 		OPT_1111Q1MURA		= 0;
 		OPT_1111Q2MURA		= 0;
 		OPT_S9YOUSAI		= 0;
-		OPT_DORM			= 0;				// 2013.12.16
 		OPT_SOUKO_MAX		= 0;
 		OPT_SOUKO_DAISOUKO	= 0;				// @2020.02.09
 		OPT_KIFU			= 0;
 		OPT_RISE_KIFU_MAX	= 0;
 		OPT_RISE_KIFU		= 0;
 		OPT_REMOVE		= 0; // 2015.05.10
-		for(i=1; i<=40; i++){ OPT_DOME[i]	  = 0;}
-		for(i=0; i<=26; i++){ OPT_CHKBOX[i]   = 0;}
-		for(i=0; i<=26; i++){ OPT_CHKBOXLV[i] = "0";}
-		for(i=0; i<=26; i++){ OPT_RM_CHKBOX[i]	 = 0;}	 // 2015.05.10
-		for(i=0; i<=26; i++){ OPT_RM_CHKBOXLV[i] = "0";} // 2015.05.10
+		for(i=0; i<=28; i++){ OPT_CHKBOX[i]   = 0;}
+		for(i=0; i<=28; i++){ OPT_CHKBOXLV[i] = "0";}
+		for(i=0; i<=28; i++){ OPT_RM_CHKBOX[i]	 = 0;}	 // 2015.05.10
+		for(i=0; i<=28; i++){ OPT_RM_CHKBOXLV[i] = "0";} // 2015.05.10
 
 		//市場変換処理用 （本拠地情報にデータがある）
 		var villages = loadVillages(HOST+PGNAME);
@@ -5197,7 +4700,7 @@ debugLog("=== Start Load_OPT ===");
 			OPT_TO_WOOD   = 0;		// 木に変換する糧の量
 			OPT_TO_STONE  = 0;		// 石　　　 〃
 			OPT_TO_IRON   = 0;		// 鉄		〃
-			OPT_ICHIBA_PA = 0;		// 変換パターン
+			OPT_ICHIBA_PA = OPT_ICHIBA_PATS[2];	// 変換パターン
 			OPT_MAX_WOOD  = 0;		// 木の最大保持量（この量を超えたら変換しない）
 			OPT_MAX_STONE = 0;		// 石	 〃
 			OPT_MAX_IRON  = 0;		// 鉄	 〃
@@ -5224,8 +4727,8 @@ debugLog("=== Start Load_OPT ===");
 		OPT_MAXLV = 6;
 
 		// 兵作成情報
-		for (i=0;i<21;i++){ OPT_SOL_MAX[i] = 0; };
-		for (i=0;i<21;i++){ OPT_SOL_ADD[i] = 0; };
+		for (i=0;i<25;i++){ OPT_SOL_MAX[i] = 0; };
+		for (i=0;i<25;i++){ OPT_SOL_ADD[i] = 0; };
 		OPT_BLD_SOL   = 0;
 		OPT_BLD_WOOD  = 0;
 		OPT_BLD_STONE = 0;
@@ -5237,8 +4740,8 @@ debugLog("=== Start Load_OPT ===");
 		OPT_BLD_IRON  = 0;
 		OPT_BLD_RICE  = 0;
 
-		for (i=0;i<21;i++){ OPT_BK_LV[i] = 0; };
-		for (i=0;i<21;i++){ OPT_BG_LV[i] = 0; };
+		for (i=0;i<25;i++){ OPT_BK_LV[i] = 0; };
+		for (i=0;i<25;i++){ OPT_BG_LV[i] = 0; };
 		OPT_BKBG_CHK  = 0;
 
 		return;
@@ -5264,12 +4767,6 @@ debugLog("=== Start Load_OPT ===");
 		OPT_RISE_KIFU_MAX = forInt(Temp2[31]);
 		OPT_RISE_KIFU = forInt(Temp2[32]);
 
-		//自動内政 by nottisan ここから追加
-		// ＠＠　追加　＠＠
-		for (i=1;i<=40;i++){
-			OPT_DOME[i]  = forInt(Temp2[33 + i]);
-		}
-	// @@ 2011.06.22
 		for (i=0; i <= 22; i++){
 			OPT_CHKBOXLV[i] = forInt(Temp2[74 + i]);
 		}
@@ -5283,7 +4780,7 @@ debugLog("=== Start Load_OPT ===");
 			OPT_TO_WOOD   = 0;		// 木に変換する糧の量
 			OPT_TO_STONE  = 0;		// 石　　　 〃
 			OPT_TO_IRON   = 0;		// 鉄		〃
-			OPT_ICHIBA_PA = 0;		// 変換パターン
+			OPT_ICHIBA_PA = OPT_ICHIBA_PATS[2];	// 変換パターン
 			OPT_MAX_WOOD  = 0;		// 木の最大保持量（この量を超えたら変換しない）
 			OPT_MAX_STONE = 0;		// 石	 〃
 			OPT_MAX_IRON  = 0;		// 鉄	 〃
@@ -5346,7 +4843,7 @@ debugLog("=== Start Load_OPT ===");
 		}
 
 		OPT_BKBG_CHK	= forInt(Temp2[181]);
-		OPT_DORM		= forInt(Temp2[182]);			// 2013.12.26
+		//OPT_DORM		= forInt(Temp2[182]);			// 2026.11.29削除
 
 		// 2015.05.10
 		if(Temp2[183] == ""){return;}
@@ -5405,6 +4902,24 @@ debugLog("=== Start Load_OPT ===");
 			OPT_SOL_ADD[i] = forInt(Temp2[270 - 18 + i]);
 			if (isNaN(OPT_SOL_ADD[i])) { OPT_SOL_ADD[i]  = 0; };
 		}
+
+		// 禁衛府(27)、重装兵舎(28): Temp2[273..280]
+		if(Temp2[273] == ""){return;}
+		for (i = 27; i <= 28; i++) {
+			var offset = 273 + (i - 27) * 4;
+			OPT_CHKBOX[i]	   = forInt(Temp2[offset]);
+			OPT_CHKBOXLV[i]    = forInt(Temp2[offset + 1]);
+			OPT_RM_CHKBOX[i]   = forInt(Temp2[offset + 2]);
+			OPT_RM_CHKBOXLV[i] = forInt(Temp2[offset + 3]);
+		}
+
+		// 天兵4兵種の武器LV/防具LV: Temp2[281..288]
+		for (i = 21; i <= 24; i++) {
+			OPT_BK_LV[i] = forInt(Temp2[281 + (i - 21)]);
+		}
+		for (i = 21; i <= 24; i++) {
+			OPT_BG_LV[i] = forInt(Temp2[285 + (i - 21)]);
+		}
 	}
 }
 //ユーザプロフィール画面の拠点情報を取得
@@ -5419,7 +4934,6 @@ function getUserProf(htmldoc) {
 		var item = landElems.snapshotItem(i);
 
 		if (!isLandList) {
-			// 2012.01.11 新プロフィール画面対応
 			var childElement = getChildElement(item, 0);
 			if (childElement && trim(childElement.innerHTML) === "名前") {
 				isLandList = true;
@@ -5433,7 +4947,6 @@ function getUserProf(htmldoc) {
 		var url = nameElem.href;
 
 		//座標項目を取得
-		//var xy = "(" + getChildElement(item, 1).innerHTML + ")";
 		getChildElement(item, 1).innerHTML.match(/(-?[0-9]+)\,\s*(-?[0-9]+)/i)
 		var xy = `(${RegExp.$1},${RegExp.$2})`;
 
@@ -5628,7 +5141,7 @@ function generateDateString(date) {
 function generateDateString2(date) {
 	var res = "" + padZero(date.getMonth() + 1) + "/" + padZero(date.getDate()) +
 		" " + padZero(date.getHours()) + ":" + padZero(date.getMinutes()) +
-		":" + padZero(date.getSeconds());;
+		":" + padZero(date.getSeconds());
 	return res;
 }
 
@@ -6363,7 +5876,9 @@ function getBuildResources(constructorName, level){
 	 {wood: 64788384, stone: 64832874, iron: 67684251, food: 34844518, time: 302672},
 	 {wood: 95216829, stone: 95261319, iron: 99199427, food: 51145472, time: 388765},
 	 {wood: 138871424, stone: 138915914, iron: 144413113, food: 74531861, time: 492077},
-	]
+	],
+	'禁衛府': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}), // ダミー値
+	'重装兵舎': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}), // ダミー値
   };
 
   if (typeof resources[constructorName][level] == 'undefined') {
@@ -6407,8 +5922,7 @@ debugLog("=== Start getSoldier ===");
 	// 造兵指示がない場合はスキップ
 	if (OPT_BLD_SOL == 0) { return; }
 	var result = new Array();
-	//							 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8
-	var attackerData = new Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);		// update 2014.03.07
+	var attackerData = new Array(17).fill(0);
 
 	var tid=setTimeout(function(){
 
@@ -6442,8 +5956,7 @@ function addSoldierCount(total, add) {
 
 	if (total == undefined) total = new Array();
 	if (total == undefined) {
-		//				  1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8
-		total = new Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
+		total = new Array(17).fill(0);
 	}
 
 	if (add.snapshotLength == 12) {
@@ -6542,17 +6055,18 @@ function make_soldier(attackerData){
 			var now_Soldier = temp0[0];
 			var max_Soldier = temp0[1];
 			var make_max = temp0[1] - temp0[0]; // 最大作成可能兵数
+
 			// 宿舎に空きがあるか？
 			switch (make_name[loop]) {
-				case "兵器工房":	if ((OPT_SOL_ADD[12] <= make_max) && (OPT_SOL_ADD[13] <= make_max)) 								{ MakeSoldierFlg = true; }		// 衝車・投石機
-				case "厩舎":		if ((OPT_SOL_ADD[5]  <= make_max) && (OPT_SOL_ADD[7]  <= make_max) && (OPT_SOL_MAX[11] <= make_max)){ MakeSoldierFlg = true; }		// 騎兵・近衛騎兵・斥候騎兵
-				case "兵舎":		if ((OPT_SOL_ADD[3]  <= make_max) && (OPT_SOL_ADD[4]  <= make_max)) 								{ MakeSoldierFlg = true; }		// 槍兵・矛槍兵
-				case "弓兵舎":		if ((OPT_SOL_ADD[8]  <= make_max) && (OPT_SOL_ADD[9]  <= make_max)) 								{ MakeSoldierFlg = true; }		// 弓兵・弩兵
-				case "斧兵舎":		if ( OPT_SOL_ADD[18] <= make_max)																	{ MakeSoldierFlg = true; }		// 戦斧兵
-				case "双兵舎":		if ( OPT_SOL_ADD[19] <= make_max)																	{ MakeSoldierFlg = true; }		// 双剣兵
-				case "錘兵舎":		if ( OPT_SOL_ADD[20] <= make_max)																	{ MakeSoldierFlg = true; }		// 大錘兵
+				case "兵器工房":	if ((OPT_SOL_ADD[12] <= make_max) && (OPT_SOL_ADD[13] <= make_max))									{ MakeSoldierFlg = true; } break; // 衝車・投石機
+				case "厩舎":		if ((OPT_SOL_ADD[5]  <= make_max) && (OPT_SOL_ADD[7]  <= make_max) && (OPT_SOL_ADD[11] <= make_max)){ MakeSoldierFlg = true; } break; // 騎兵・近衛騎兵・斥候騎兵
+				case "兵舎":		if ((OPT_SOL_ADD[3]  <= make_max) && (OPT_SOL_ADD[4]  <= make_max))									{ MakeSoldierFlg = true; } break; // 槍兵・矛槍兵
+				case "弓兵舎":		if ((OPT_SOL_ADD[8]  <= make_max) && (OPT_SOL_ADD[9]  <= make_max))									{ MakeSoldierFlg = true; } break; // 弓兵・弩兵
+				case "斧兵舎":		if (OPT_SOL_ADD[18]  <= make_max)																	{ MakeSoldierFlg = true; } break; // 戦斧兵
+				case "双兵舎":		if (OPT_SOL_ADD[19]  <= make_max)																	{ MakeSoldierFlg = true; } break; // 双剣兵
+				case "錘兵舎":		if (OPT_SOL_ADD[20]  <= make_max)																	{ MakeSoldierFlg = true; } break; // 大錘兵
 				case "練兵所":		if ((OPT_SOL_ADD[1]  <= make_max) && (OPT_SOL_ADD[10] <= make_max) &&
-										(OPT_SOL_ADD[15] <= make_max) && (OPT_SOL_ADD[16] <= make_max) && (OPT_SOL_ADD[17] <= make_max)){ MakeSoldierFlg = true; }		// 剣兵・斥候・大剣兵・盾兵・重盾兵
+										(OPT_SOL_ADD[15] <= make_max) && (OPT_SOL_ADD[16] <= make_max) && (OPT_SOL_ADD[17] <= make_max)){ MakeSoldierFlg = true; } break; // 剣兵・斥候・大剣兵・盾兵・重盾兵
 			}
 
 			if (MakeSoldierFlg) {
@@ -6663,118 +6177,6 @@ function sumMaxSoldier(type){
 	return MaxSoldir;
 }
 
-// 資源オーバーフロー防止処理
-function OverFlowPrevention() {
-
-	var ichiba_x = -1; //市場のX座標
-	var ichiba_y = -1; //市場のY座標
-	var ichiba_lv = -1; //市場のレベル
-
-	var area = new Array();
-	area = get_area();
-
-	for(i=0;i<area.length;i++){
-		//市場の座標を取得
-		if(area[i].name == "市場") {
-			var Temp = area[i].xy.split(",");
-			ichiba_x = Temp[0];
-			ichiba_y = Temp[1];
-			ichiba_lv = area[i].lv;
-		}
-	}
-
-	if(ichiba_x < 0) { return; }
-
-	// 現在の状態
-	var RES_NOW = [];
-	RES_NOW["wood"] 	= parseInt( q$("#wood").val(),	 10 );	// 資源：木
-	RES_NOW["stone"]	= parseInt( q$("#stone").val(),	 10 );	// 資源：石
-	RES_NOW["iron"] 	= parseInt( q$("#iron").val(),	 10 );	// 資源：鉄
-	RES_NOW["rice"] 	= parseInt( q$("#rice").val(),	 10 );	// 資源：糧
-	RES_NOW["storagemax"]	= parseInt( q$("#rice_max").val(), 10 );	// 倉庫容量
-
-	var OverFlowLimit  = Math.floor(RES_NOW["storagemax"] * 0.95);		// 限界容量（倉庫の95%）
-	var ChangeSigenNum = Math.floor(RES_NOW["storagemax"] * 0.05);		// 変換量（倉庫の5%）
-	var percent = OPT_ICHIBA_LV_TABLE[shoplist[0].lv];
-	console.log("市場変換率:" + percent*100.0 + "%");
-
-	// 資源：木石鉄が限界を超えている場合
-	if ( (RES_NOW["wood"] > OverFlowLimit) && (RES_NOW["stone"] > OverFlowLimit) && (RES_NOW["iron"] > OverFlowLimit) ) {
-		var max_sigen = 0;
-		if (RES_NOW["wood"]  > max_sigen) { max_sigen = RES_NOW["wood"];  ChangeSigenNum = Math.floor(RES_NOW["wood"]  * 0.01); }
-		if (RES_NOW["stone"] > max_sigen) { max_sigen = RES_NOW["stone"]; ChangeSigenNum = Math.floor(RES_NOW["stone"] * 0.01); }
-		if (RES_NOW["iron"]  > max_sigen) { max_sigen = RES_NOW["iron"];  ChangeSigenNum = Math.floor(RES_NOW["iron"]  * 0.01); }
-
-
-		if(RES_NOW["wood"] == max_sigen) {
-			changeResorceToResorce(WOOD,  ChangeSigenNum, RICE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		} else if(RES_NOW["stone"] == max_sigen) {
-			changeResorceToResorce(STONE, ChangeSigenNum, RICE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		} else if(RES_NOW["iron"] == max_sigen) {
-			changeResorceToResorce(IRON,  ChangeSigenNum, RICE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		}
-
-	}
-	// 資源：木が限界を超えているか？
-	if (RES_NOW["wood"] > OverFlowLimit) {
-		// 一番少ない資源を探せ！
-		var min_sigen = 9999999999;
-		if (RES_NOW["stone"] < min_sigen) { min_sigen = RES_NOW["stone"]; }
-		if (RES_NOW["iron"]  < min_sigen) { min_sigen = RES_NOW["iron"]; }
-
-		if(RES_NOW["stone"] == min_sigen) {
-			changeResorceToResorce(WOOD, ChangeSigenNum, STONE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		} else if(RES_NOW["iron"] == min_sigen) {
-			changeResorceToResorce(WOOD, ChangeSigenNum, IRON, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		}
-	}
-
-	// 資源：石が限界を超えているか？
-	if (RES_NOW["stone"] > OverFlowLimit) {
-		// 一番少ない資源を探せ！
-		var min_sigen = 9999999999;
-		if (RES_NOW["wood"]  < min_sigen) { min_sigen = RES_NOW["wood"]; }
-		if (RES_NOW["iron"]  < min_sigen) { min_sigen = RES_NOW["iron"]; }
-
-		if(RES_NOW["wood"] == min_sigen) {
-			changeResorceToResorce(STONE, ChangeSigenNum, WOOD, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		} else if(RES_NOW["iron"] == min_sigen) {
-			changeResorceToResorce(STONE, ChangeSigenNum, IRON, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		}
-	}
-
-	// 資源：鉄が限界を超えているか？
-	if (RES_NOW["iron"] > OverFlowLimit) {
-		// 一番少ない資源を探せ！
-		var min_sigen = 9999999999;
-		if (RES_NOW["wood"]  < min_sigen) { min_sigen = RES_NOW["wood"]; }
-		if (RES_NOW["stone"] < min_sigen) { min_sigen = RES_NOW["stone"]; }
-
-		if(RES_NOW["wood"] == min_sigen) {
-			changeResorceToResorce(IRON, ChangeSigenNum, WOOD, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		} else if(RES_NOW["stone"] == min_sigen) {
-			changeResorceToResorce(IRON, ChangeSigenNum, STONE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		}
-	}
-
-	// 資源：糧が限界を超えているか？
-	if (RES_NOW["rice"] > OverFlowLimit) {
-		// 一番少ない資源を探せ！
-		var min_sigen = 9999999999;
-		if (RES_NOW["wood"]  < min_sigen) { min_sigen = RES_NOW["wood"]; }
-		if (RES_NOW["stone"] < min_sigen) { min_sigen = RES_NOW["stone"]; }
-		if (RES_NOW["iron"]  < min_sigen) { min_sigen = RES_NOW["iron"]; }
-
-		if(RES_NOW["wood"] == min_sigen) {
-			changeResorceToResorce(RICE, ChangeSigenNum, WOOD, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		} else if(RES_NOW["stone"] == min_sigen) {
-			changeResorceToResorce(RICE, ChangeSigenNum, STONE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		} else if(RES_NOW["iron"] == min_sigen) {
-			changeResorceToResorce(RICE, ChangeSigenNum, IRON, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
-		}
-	}
-}
-
 
 //市場変換処理
 function ichibaChange(vId) {
@@ -6805,7 +6207,12 @@ debugLog("=== Start ichibaChange ===");
 	}
 
 	if(OPT_ICHIBA != 1) {
-		//alert("市場自動変換未指定");
+		// 市場自動変換未指定
+		return;
+	}
+
+	if (!canExchange()) {
+		// 前回変換実行してから規定時間以内の場合は実行をスキップ
 		return;
 	}
 
@@ -6823,7 +6230,7 @@ debugLog("=== Start ichibaChange ===");
 
 	if(OPT_ICHIBA_PATS[4] != OPT_ICHIBA_PA) {
 
-		// @@ 2011.06.22 設定上限が0以下の場合倉庫上限に変更
+		// 設定上限が0以下の場合倉庫上限に変更
 		if (OPT_MAX_WOOD  < 1) { OPT_MAX_WOOD  = RES_NOW["storagemax"]; }
 		if (OPT_MAX_STONE < 1) { OPT_MAX_STONE = RES_NOW["storagemax"]; }
 		if (OPT_MAX_IRON  < 1) { OPT_MAX_IRON  = RES_NOW["storagemax"]; }
@@ -6850,10 +6257,10 @@ debugLog("=== Start ichibaChange ===");
 			return;
 		}
 
-		// 一番市場レベルの高い拠点へジャンプ 2012.04.13
+		// 一番市場レベルの高い拠点へジャンプ
 		var shoplist = cloadData(HOST+"ShopList","[]",true,true);
 		if (shoplist.length == 0) { return; }
-		shoplist.sort( function(a,b) { return parseInt(b[1],10) - parseInt(a[1],10);});
+		shoplist.sort( function(a,b) { return parseInt(b.lv,10) - parseInt(a.lv,10);});
 		if (vId != shoplist[0].vId) {
 			// 一番市場のレベルの高い拠点へ移動
 			var villages = loadVillages(HOST+PGNAME);
@@ -6890,7 +6297,6 @@ debugLog("=== Start ichibaChange ===");
 			} else	if((OPT_TO_STONE > 0) && ( RES_NOW["stone"] == min_sigen ))	{	changeResorceToResorce(RICE, OPT_TO_STONE, STONE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
 			} else	if((OPT_TO_IRON  > 0) && ( RES_NOW["iron"]	== min_sigen ))	{	changeResorceToResorce(RICE, OPT_TO_IRON, IRON, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
 			}
-//			var tid=setTimeout(function(){location.reload(false);},INTERVAL);
 			return;
 		}
 
@@ -6899,13 +6305,12 @@ debugLog("=== Start ichibaChange ===");
 			var percent = OPT_ICHIBA_LV_TABLE[shoplist[0].lv];
 			console.log("市場変換率:" + percent*100.0 + "%");
 			if(OPT_RISE_MAX < OPT_TO_WOOD+OPT_TO_STONE+OPT_TO_IRON){
-//				alert("変換する総合計より糧の値を大きくしてください。");
+				// alert("変換する総合計より糧の値を大きくしてください。");
 			}else{
 				if(CHG_NOW["wood"]	== 1)	{	changeResorceToResorce(RICE, OPT_TO_WOOD,	WOOD, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"],	ichiba_x,	ichiba_y);	}
 				if(CHG_NOW["stone"] == 1)	{	changeResorceToResorce(RICE, OPT_TO_STONE,	STONE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"],	ichiba_x,	ichiba_y);	}
 				if(CHG_NOW["iron"]	== 1)	{	changeResorceToResorce(RICE, OPT_TO_IRON,	IRON, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"],	ichiba_x,	ichiba_y);	}
 			}
-//			var tid=setTimeout(function(){location.reload(false);},INTERVAL);
 			return;
 		}
 
@@ -7106,10 +6511,12 @@ function changeResorceToResorceEx(from, tc, to, percent, stock_wood, stock_stone
 	c['x'] = parseInt(x,10);
 	c['y'] = parseInt(y,10);
 
-	q$.post(SERVER_BASE+"/facility/facility.php",c,function(){});
-	if (reload) {
-		var tid=setTimeout(function(){location.reload(false);},INTERVAL);
-	}
+	q$.post(SERVER_BASE+"/facility/facility.php",c,function(){
+		if (reload) {
+			markExchanged();
+			var tid=setTimeout(function(){location.reload(false);},INTERVAL);
+		}
+	});
 }
 function changeResorceToResorce(from, tc, to, percent, stock_wood, stock_stone, stock_iron, stock_rice, x, y) {
 	changeResorceToResorceEx(from, tc, to, percent, stock_wood, stock_stone, stock_iron, stock_rice, x, y, true);
@@ -7121,6 +6528,11 @@ function autoDonate() {
 debugLog("=== Start autoDonate ===");
 
 	if(OPT_KIFU != 1) {
+		return;
+	}
+
+	if (!canExchange()) {
+		// 前回変換実行してから規定時間以内の場合は実行をスキップ
 		return;
 	}
 
@@ -7205,75 +6617,13 @@ function addCouncilPoint(wood, stone, iron, rice, unit) {
 				c['stone'] = stone * unit;
 				c['iron'] = iron * unit;
 				c['rice'] = rice * unit;
-				q$.post(SERVER_BASE+"/council/council_point.php",c,function(){});
-				var tid=setTimeout(function(){location.reload(false);},INTERVAL);
+				q$.post(SERVER_BASE+"/council/council_point.php",c,function(){
+					markExchanged();
+					var tid=setTimeout(function(){location.reload(false);},INTERVAL);
+				});
 			}
 		});
 	}, INTERVAL);
-}
-
-//内政スキルの使用
-function Auto_Domestic() {
-
-debugLog("=== Start Auto Domestic ===");
-
-	DomesticFlg = false;
-
-	var tid=setTimeout(function(){
-		GM_xmlhttpRequest({
-			method:"GET",
-			url:SERVER_BASE + "/card/domestic_setting.php",
-			headers:{"Content-type":"text/html"},
-			overrideMimeType:'text/html; charset=utf-8',
-			onload:function(x){
-
-				var htmldoc = document.createElement("html");
-					htmldoc.innerHTML = x.responseText;
-
-					var skillElem = document.evaluate('//td[@class="skill"]',htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-				for(i=0;i<skillElem.snapshotLength;i++){
-					var skillTag = trim(skillElem.snapshotItem(i).innerHTML);
-					var AutoSkillFlg = 0;
-
-					for(z=1;z<DASkill.length;z++){
-						if( (OPT_DOME[z]==1) && ( (skillTag.indexOf(DASkill[z],0) > 1)) ){
-							var link = skillTag.substring(skillTag.indexOf("href=",0)+6,skillTag.indexOf("\"",skillTag.indexOf("href=",0)+7));
-							do {
-								link = link.replace(/&amp;/,"&");
-							}while(link.indexOf("&amp;",0) > 1);
-							DomesticFlg    = true;
-
-							GM_xmlhttpRequest({ 	method:"GET", url:SERVER_BASE + link, headers:{"Content-type":"text/html"}, overrideMimeType:'text/html; charset=utf-8',	onload:function(x){
-								debugLog("内政スキル使用");
-								setVillageFacility();		// 拠点建築チェック
-								getSoldier();				// 自動造兵処理
-								autoLvup(); 				// 自動武器・防具強化
-								ichibaChange(vId);			// 市場処理
-								autoDonate();				// 自動寄付処理
-
-								DomesticFlg = false;
-							} });
-							while(1){
-								if (DomesticFlg == false) {
-									debugLog("== END Auto_Domestic==");
-									break;
-								}
-								Thread.sleep(100);	// 100ms 停止
-							}
-							if (DomesticFlg == false) { break; }
-						}
-					}
-				}
-				debugLog("内政スキル未使用");
-				setVillageFacility();		// 拠点建築チェック
-				getSoldier();				// 自動造兵処理
-				autoLvup(); 				// 自動武器・防具強化
-				ichibaChange(vId);			// 市場処理
-				autoDonate();				// 自動寄付処理
-
-			}
-		});
-	},INTERVAL);
 }
 
 ///////////////////////////////////////////////
@@ -7585,24 +6935,22 @@ function createActionDiv(action, nowTime, baseXy, host) {
 
 function confirmTimer() {
 	//基準時刻より前の作業情報を削除
-	var hosts = getTargetHosts();
-	for (var ii = 0; ii < hosts.length; ii++) {
-		var baseTime = new Date();
-		var villages = loadVillages(hosts[ii] + PGNAME);
-		for (var i = 0; i < villages.length; i++) {
-			var actions = villages[i][IDX_ACTIONS];
-			for (var j = actions.length - 1; j >=0 ; j--) {
-				var actionTime = new Date(actions[j][IDX2_TIME]);
-				if (actionTime <= baseTime) {
-					actions.splice(j, 1);
-				}
+	var host = location.hostname;
+	var baseTime = new Date();
+	var villages = loadVillages(host + PGNAME);
+	for (var i = 0; i < villages.length; i++) {
+		var actions = villages[i][IDX_ACTIONS];
+		for (var j = actions.length - 1; j >=0 ; j--) {
+			var actionTime = new Date(actions[j][IDX2_TIME]);
+			if (actionTime <= baseTime) {
+				actions.splice(j, 1);
 			}
-			villages[i][IDX_ACTIONS] = actions;
 		}
-
-		//保存
-		saveVillages(hosts[ii] + PGNAME, villages);
+		villages[i][IDX_ACTIONS] = actions;
 	}
+
+	//保存
+	saveVillages(host + PGNAME, villages);
 
 	//更新後内容で表示　2013.01.10 ???
 	if ( getStayMode() ) {
@@ -7612,45 +6960,29 @@ function confirmTimer() {
 
 }
 
-//通知対象ホスト
-function getTargetHosts() {
-	var hosts = new Array();
-	var dispOtherHosts = GM_getValue(location.hostname + "_disp_other_hosts", false);
-	if (dispOtherHosts) {
-		hosts = loadHosts();
-	} else {
-		hosts[0] = location.hostname;
-	}
-	return hosts;
-}
-
 function deleteAction(key) {
-	var hosts = getTargetHosts();
-	for (var ii = 0; ii < hosts.length; ii++) {
-		var villages = loadVillages(hosts[ii] + PGNAME);
-		var exists = false;
-		villageLoop:
-		for (var i = 0; i < villages.length; i++) {
-			for (var j = 0; j < villages[i][IDX_ACTIONS].length; j++) {
-				var action = villages[i][IDX_ACTIONS][j];
-				var curKey = hosts[ii] + DELIMIT1 +
-					villages[i][IDX_XY] + DELIMIT1 + action[IDX2_TIME];
-				if (key == curKey) {
-					exists = true;
-					villages[i][IDX_ACTIONS].splice(j, 1);
-					break villageLoop;
-				}
+	var host = location.hostname;
+	var villages = loadVillages(host + PGNAME);
+	var exists = false;
+	villageLoop:
+	for (var i = 0; i < villages.length; i++) {
+		for (var j = 0; j < villages[i][IDX_ACTIONS].length; j++) {
+			var action = villages[i][IDX_ACTIONS][j];
+			var curKey = host + DELIMIT1 + villages[i][IDX_XY] + DELIMIT1 + action[IDX2_TIME];
+			if (key == curKey) {
+				exists = true;
+				villages[i][IDX_ACTIONS].splice(j, 1);
+				break villageLoop;
 			}
 		}
+	}
 
-		//見つかったら更新
-		if (exists) {
-			saveVillages(hosts[ii] + PGNAME, villages);
-			if ( getStayMode() ) {
-				closeIniBilderBox();
-				openIniBilderBox();
-			}
-			return;
+	//見つかったら更新
+	if (exists) {
+		saveVillages(host + PGNAME, villages);
+		if ( getStayMode() ) {
+			closeIniBilderBox();
+			openIniBilderBox();
 		}
 	}
 }
@@ -7846,8 +7178,7 @@ function getDomesticSkill(htmldoc) {
 }
 //常駐モード取得
 function getStayMode() {
-	var result = GM_getValue(location.hostname + "_stay_mode" + PGNAME, true);
-	return result;
+	return GM_getValue(location.hostname + "_stay_mode" + PGNAME, true);
 }
 
 //常駐モード変更
@@ -7858,14 +7189,35 @@ function changeStayMode(value) {
 
 //巡回モード取得
 function getReverseMode() {
-	var result = GM_getValue(location.hostname + "_reverse_mode" + PGNAME, false);
-	return result;
+	return GM_getValue(location.hostname + "_reverse_mode" + PGNAME, false);
 }
 
 //巡回モード変更
 function changeReverseMode(value) {
 	GM_setValue(location.hostname + "_reverse_mode" + PGNAME, value);
 }
+
+
+// 変換可否取得
+function canExchange(now = Date.now()) {
+	const STORAGE_KEY = location.hostname + "_exchange_time" + PGNAME;
+	const INTERVAL_MS = 60 * 1000;
+
+	const lastExecuted = GM_getValue(STORAGE_KEY, 0);
+	const elapsed = now - lastExecuted;
+	if (elapsed < INTERVAL_MS) {
+		const remainingSec = Math.ceil((INTERVAL_MS - elapsed) / 1000);
+		console.log(`市場自動変換、軍費貯蓄はクールダウン中です。あと約 ${remainingSec} 秒後に再実行可能。`);
+		return false;
+	}
+
+	return true;
+}
+function markExchanged(now = Date.now()) {
+	const STORAGE_KEY = location.hostname + "_exchange_time" + PGNAME;
+	GM_setValue(STORAGE_KEY, now);
+}
+
 
 //次回完了時刻取得
 function getNextTime(hostname, baseTime) {
@@ -7894,42 +7246,48 @@ function getNextTime(hostname, baseTime) {
 	return nextTime;
 }
 
-function xpath(query,targetDoc) {
-	return document.evaluate(query, targetDoc, null,XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
+// MARK: - ヘルパー関数
+
+function xpath(query, targetDoc = document) {
+	return targetDoc.evaluate(query, targetDoc, null, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
 }
 
 function escapeXPathExpr(text) {
-	var matches = text.match(/[^"]+|"/g);
-
-	function esc(t) {
-		return t == '"' ? ('\'' + t + '\'') : ('"' + t + '"');
-	}
-
-	if (matches) {
-		if (matches.length == 1) {
-			return esc(matches[0]);
-		}
-		else {
-			var results = [];
-			for (var i = 0; i < matches.length; i ++) {
-				results.push(esc(matches[i]));
-			}
-			return 'concat(' + results.join(', ') + ')';
-		}
-	}
-	else {
+	const matches = text.match(/[^"]+|"/g);
+	if (!matches) {
 		return '""';
 	}
+
+	const esc = t => (t === '"' ? `'"'` : `"${t}"`);
+
+	if (matches.length === 1) {
+		return esc(matches[0]);
+	}
+
+	return `concat(${matches.map(esc).join(', ')})`;
 }
 
-function forInt(num,def){
-//	console.log(num + " : " + def);
-	if (def == undefined) { 	def = 0;	}
-	if (isNaN(parseInt(num,10))) {
-		return def;
-	} else {
-		return parseInt(num,10);
+// XPathの結果を普通の配列として返すヘルパー
+function xpathList(query, targetDoc = document) {
+	const snap = targetDoc.evaluate(query, targetDoc, null, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
+	const list = [];
+	for (let i = 0; i < snap.snapshotLength; i++) {
+		list.push(snap.snapshotItem(i));
 	}
+	return list;
+/*
+	Usage:
+
+	// 例：取得した要素にjQueryを適用したり、map/filterを使ったりできる
+	xpathList('//a[contains(text(), "次へ")]').forEach(el => {
+		$(el).css('color', 'red');
+	});
+*/
+}
+
+function forInt(num, def = 0) {
+	const parsed = Number.parseInt(num, 10);
+	return Number.isNaN(parsed) ? def : parsed;
 }
 
 function getSessionId() {
@@ -7938,17 +7296,17 @@ function getSessionId() {
 
 // source: http://stackoverflow.com/questions/10687746/getcookie-returns-null
 function getCookie(name) {
-	var nameEQ = name + "=";
-	var ca = document.cookie.split(';');
-	for(var i=0;i < ca.length;i++) {
-		var c = ca[i];
-		while (c.charAt(0)==' ') c = c.substring(1,c.length);
-		if (c.indexOf(nameEQ) == 0) return c.substring(nameEQ.length,c.length);
+	const nameEQ = `${name}=`;
+	for (const item of document.cookie.split(';')) {
+		const c = item.trimStart();
+		if (c.startsWith(nameEQ)) {
+			return c.slice(nameEQ.length);
+		}
 	}
 	return null;
 }
 
 // for debug print object
-function po(obj, ext = "") {
-	console.log(ext + JSON.stringify(obj, null, '\t'));
+function po(obj, ext = '') {
+	console.log(`${ext}${JSON.stringify(obj, null, '\t')}`);
 }
