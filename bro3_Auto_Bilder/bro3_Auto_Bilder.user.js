@@ -25,7 +25,7 @@
 // @grant		GM.xmlhttpRequest
 // @grant		GM.log
 // @author		RAPT
-// @version		2026.11.28
+// @version		2026.11.29
 // ==/UserScript==
 
 // 配布サイト
@@ -97,11 +97,14 @@
 // 2026.08.28 重装弓兵などサポート外兵種があっても、武器防具LVUPが動作するように修正
 //				このバージョンでは天兵（重装槍兵、重装弓兵、重装騎兵、禁軍兵）はサポートしていません
 // 2026.11.28 市場自動変換、軍費貯蓄が連続実行されないように（60秒以内は実行しないよう対処）
+// 2026.11.29
 // 自動内政スキル発動機能を削除
-// 未参照関数、変数を削除
+// 未参照関数、未参照変数、不要なコメントを削除
 // バグ修正（過去ログ削除・造兵判定・錘兵舎LVUP・市場LV降順ソート処理）
+// 自動建設・自動削除で禁衛府・重装兵舎に対応、自動武器・防具強化で天兵対応
+// 本改修に伴い設定画面のレイアウト調整
 
-var VERSION = "2026.11.28"; 	// バージョン情報
+var VERSION = "2026.11.29"; 	// バージョン情報
 
 // load jQuery（q$にしているのは Tampermonkey 対策）
 jQuery.noConflict();
@@ -156,10 +159,16 @@ make_no["重盾兵"]	= ["重盾兵"  ,317,	   0,			0,		   8,		0,			0,0,0]; 		// 
 make_no["戦斧兵"]	= ["戦斧兵"  ,318,	   0,			0,		  14,		0,			0,0,0]; 		// 2019.01.10
 make_no["双剣兵"]	= ["双剣兵"  ,319,	   0,			0,		  15,		0,			0,0,0]; 		// 2019.01.10
 make_no["大錘兵"]	= ["大錘兵"  ,320,	   0,			0,		  16,		0,			0,0,0]; 		// 2019.01.10
+make_no["重装槍兵"]	= ["重装槍兵",321,	   0,			0,		  17,		0,			0,0,0]; 		// 2026.11.29
+make_no["重装騎兵"]	= ["重装騎兵",322,	   0,			0,		  18,		0,			0,0,0]; 		// 2026.11.29
+make_no["重装弓兵"]	= ["重装弓兵",323,	   0,			0,		  19,		0,			0,0,0]; 		// 2026.11.29
+make_no["禁軍兵"]	= ["禁軍兵"  ,324,	   0,			0,		  20,		0,			0,0,0]; 		// 2026.11.29
 
-//			 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-OPT_BK_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
-OPT_BG_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+
+//							   1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2
+//			 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5
+OPT_BK_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+OPT_BG_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 
 //巡回用
 var tidMain2;
@@ -259,19 +268,20 @@ var TYPE_DOMESTIC = "D"; //内政
 var TYPE_FACILITY = "F"; //施設
 
 var OPT_CHKBOX_AVC = 0;
-//						拠 木 石 鉄 畑 倉 雀 武 防 練 槍 弓 騎 宿 車 市 訓 水 工 研 大 遠 見 斧 双 錘 大
-//						点			   庫	 器 具 兵 兵 兵 兵 舎 兵 場 練 車 場 究 宿 征 張 兵 兵 兵 倉
-//						 0	1  2  3  4	5  6  7  8	9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26
-var OPT_CHKBOX		 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-var OPT_CHKBOXLV	 = [ 8,15,15,15,15,20,10,10,10,10,15,15,15,15,15,10,10,10,10,10,20,20,20,15,15,15,20];
-var OPT_RM_CHKBOX	 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //削除する施設 2015.05.10
-var OPT_RM_CHKBOXLV  = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //残す数 2015.05.10
+//						拠 木 石 鉄 畑 倉 雀 武 防 練 槍 弓 騎 宿 車 市 訓 水 工 研 大 遠 見 斧 双 錘 大 禁 重
+//						点			   庫	 器 具 兵 兵 兵 兵 舎 兵 場 練 車 場 究 宿 征 張 兵 兵 兵 倉 衛 装
+//						 0	1  2  3  4	5  6  7  8	9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28
+var OPT_CHKBOX		 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+var OPT_CHKBOXLV	 = [ 8,15,15,15,15,20,10,10,10,10,15,15,15,15,15,10,10,10,10,10,20,20,20,15,15,15,20,15,15];
+var OPT_RM_CHKBOX	 = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //削除する施設 2015.05.10
+var OPT_RM_CHKBOXLV  = [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; //残す数 2015.05.10
 var OPT_MAX_LV = "2";
 var OPT_FUC_NAME = ["拠点","伐採所","石切り場","製鉄所","畑","倉庫",
 					"銅雀台","鍛冶場","防具工場","練兵所","兵舎","弓兵舎",
 					"厩舎","宿舎","兵器工房","市場","訓練所","水車","工場",
 					"研究所","大宿舎","遠征訓練所","見張り台",
-					"斧兵舎","双兵舎","錘兵舎","大倉庫"];
+					"斧兵舎","双兵舎","錘兵舎","大倉庫",
+					"禁衛府","重装兵舎"];
 
 var OPT_FNID = new Array();
 OPT_FNID["拠点"] =		 0	 ;
@@ -301,6 +311,8 @@ OPT_FNID["斧兵舎"] =	 23	 ;
 OPT_FNID["双兵舎"] =	 24	 ;
 OPT_FNID["錘兵舎"] =	 25	 ;
 OPT_FNID["大倉庫"] =	 26	 ;
+OPT_FNID["禁衛府"] =	 27	 ;
+OPT_FNID["重装兵舎"] =	 28	 ;
 
 var OPT_SOUKO_MAX		= 0;
 var OPT_SOUKO_DAISOUKO	= 0;
@@ -1289,6 +1301,63 @@ debugLog("=== Start autoLvup ===");
 		[0,0,0,0,0],					// Lv10
 		[0,0,0,0,0]
 	];
+	// 禁軍兵(時間は鍛冶場LV10)
+	const cost_bk_imperial_guards = [
+		[7100,17000,0,5000,9900],
+		[14200,34100,0,10100,13310],
+		[0,61200,31200,18700,16775],
+		[0,104100,53100,31800,19910],
+		[43200,159800,81300,0,23210],
+		[64800,239800,121900,0,26730],
+		[90700,335700,170700,0,29810],
+		[122400,453200,230400,0,32670],
+		[159200,589200,299600,0,35640],
+		[222800,824800,523200,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装槍兵(時間は鍛冶場LV10)
+	const cost_bk_heavy_spear = [
+		[13800,31200,0,8800,9900],
+		[26400,59800,0,16900,13310],
+		[0,108200,55100,31100,16775],
+		[0,183900,93600,52800,19910],
+		[82300,296200,150800,0,23210],
+		[123400,444300,226200,0,26730],
+		[172800,622100,316700,0,29810],
+		[233400,839900,427500,0,32670],
+		[303400,1091900,555800,0,35640],
+		[424800,1528600,778200,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装弓兵(時間は鍛冶場LV10)
+	const cost_bk_heavy_crossbow = [
+		[18200,0,10900,8100,9240],
+		[34900,0,20900,15500,12320],
+		[0,47800,95600,27300,15675],
+		[0,81200,162500,46400,18480],
+		[123600,77200,247200,0,21560],
+		[185400,115900,370800,0,24860],
+		[259600,162200,519200,0,27720],
+		[350400,219000,700900,0,30360],
+		[455500,284700,911100,0,33000],
+		[637800,398600,1275600,0,35640],
+		[0,0,0,0,0]
+	];
+	// 重装騎兵(時間は鍛冶場LV10)
+	const cost_bk_heavy_cavalry = [
+		[27500,11300,0,7900,9900],
+		[52920,23810,0,15876,14701],
+		[95256,0,47628,28576,18513],
+		[162500,0,81200,46400,19910],
+		[247200,77200,123600,0,23210],
+		[370800,115900,185400,0,26730],
+		[519200,162200,259600,0,29810],
+		[700900,219000,350400,0,32670],
+		[911100,284700,455500,0,35640],
+		[1275600,398600,637800,0,38610],
+		[0,0,0,0,0]
+	];
+
 	// 防具工場テーブル ========================================================
 	// 剣兵
 	var cost_bg_ken=[
@@ -1528,6 +1597,62 @@ debugLog("=== Start autoLvup ===");
 		[0,0,0,0,0],					// Lv10
 		[0,0,0,0,0]
 	];
+	// 禁軍兵(時間は防具工場LV10)
+	const cost_bg_imperial_guards = [
+		[7408,17780,0,5132,9900],
+		[14817,35560,0,10266,13310],
+		[0,64008,32560,19535,16775],
+		[0,108816,55348,33205,19910],
+		[45130,167151,84762,0,23210],
+		[67698,250731,127508,0,26730],
+		[94777,351022,178508,0,29810],
+		[127951,473880,240974,0,32670],
+		[166336,616039,313294,0,35640],
+		[232848,862478,548310,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装槍兵(時間は防具工場LV10)
+	const cost_bg_heavy_spear = [
+		[14000,27500,0,8500,9900],
+		[28000,55000,0,17000,13310],
+		[0,104500,53200,32000,16775],
+		[0,188100,93600,54400,19910],
+		[82300,227500,150800,0,23210],
+		[123400,341200,226200,0,26730],
+		[172800,477700,316700,0,29810],
+		[233400,644900,427500,0,32670],
+		[303400,838400,555800,0,35640],
+		[424800,1173800,778200,0,38610],
+		[0,0,0,0,0]
+	];
+	// 重装弓兵(時間は防具工場LV10)
+	const cost_bg_heavy_crossbow = [
+		[18480,0,11088,9240,9240],
+		[36960,0,22176,18480,12320],
+		[0,49896,99792,29937,15675],
+		[0,84823,169647,50893,18480],
+		[129808,81129,249613,0,21560],
+		[194711,121694,389421,0,24860],
+		[272595,170372,545191,0,27720],
+		[367999,229999,735999,0,30360],
+		[478414,299009,956828,0,33000],
+		[669778,418611,1339556,0,35640],
+		[0,0,0,0,0]
+	];
+	// 重装騎兵(時間は防具工場LV10)
+	const cost_bg_heavy_cavalry = [
+		[27720,12474,0,8316,9900],
+		[55440,24948,0,16632,13310],
+		[99792,0,49896,29937,16775],
+		[169647,0,84823,50893,19910],
+		[259613,81129,129808,0,23210],
+		[389421,121694,194711,0,26730],
+		[545191,170372,272595,0,29810],
+		[735999,229999,367999,0,32670],
+		[956828,299009,478414,0,35640],
+		[1339556,418611,669778,0,38610],
+		[0,0,0,0,0]
+	];
 	var costs = [];
 	costs["鍛冶場剣兵"] 		= cost_bk_ken;
 	costs["鍛冶場槍兵"] 		= cost_bk_yari;
@@ -1544,6 +1669,10 @@ debugLog("=== Start autoLvup ===");
 	costs["鍛冶場戦斧兵"]		= cost_bk_battleax;			// 2019.01.10
 	costs["鍛冶場双剣兵"]		= cost_bk_twinsword;		// 2019.01.10
 	costs["鍛冶場大錘兵"]		= cost_bk_largeweight;		// 2019.01.10
+	costs["鍛冶場禁軍兵"]		= cost_bk_imperial_guards;	// 2026.11.29
+	costs["鍛冶場重装槍兵"]		= cost_bk_heavy_spear;		// 2026.11.29
+	costs["鍛冶場重装弓兵"]		= cost_bk_heavy_crossbow;	// 2026.11.29
+	costs["鍛冶場重装騎兵"]		= cost_bk_heavy_cavalry;	// 2026.11.29
 
 	costs["防具工場剣兵"]		= cost_bg_ken;
 	costs["防具工場槍兵"]		= cost_bg_yari;
@@ -1562,6 +1691,10 @@ debugLog("=== Start autoLvup ===");
 	costs["防具工場戦斧兵"]		= cost_bg_battleax;			// 2019.01.10
 	costs["防具工場双剣兵"]		= cost_bg_twinsword;		// 2019.01.10
 	costs["防具工場大錘兵"]		= cost_bg_largeweight;		// 2019.01.10
+	costs["防具工場禁軍兵"]		= cost_bg_imperial_guards;	// 2026.11.29
+	costs["防具工場重装槍兵"]	= cost_bg_heavy_spear;		// 2026.11.29
+	costs["防具工場重装弓兵"]	= cost_bg_heavy_crossbow;	// 2026.11.29
+	costs["防具工場重装騎兵"]	= cost_bg_heavy_cavalry;	// 2026.11.29
 
 	var make_loop = function(loop) {
 
@@ -1593,6 +1726,10 @@ debugLog("=== Start autoLvup ===");
 			UnitID["戦斧兵"]	= [318];
 			UnitID["双剣兵"]	= [319];
 			UnitID["大錘兵"]	= [320];
+			UnitID["重装槍兵"]	= [321];
+			UnitID["重装騎兵"]	= [322];
+			UnitID["重装弓兵"]	= [323];
+			UnitID["禁軍兵"]	= [324];
 
 			var _x = -1;
 			var _y = -1;
@@ -1655,7 +1792,7 @@ debugLog("=== Start autoLvup ===");
 								var BG_Lv	= actionsElem2.snapshotItem(i).innerHTML.substring(3,actionsElem2.snapshotItem(i).innerHTML.lastIndexOf("&nbsp;")-6);
 
 								if (!(BG_Name in UnitID) || !(type + BG_Name in costs)) {
-									continue; // 重装弓兵など、サポート外兵種の場合は無視
+									continue; // サポート外兵種の場合は無視
 								}
 
 								var BG_WOOD  = costs[type + BG_Name][BG_Lv][0];
@@ -2180,6 +2317,8 @@ var Hatake		= 215, // 畑
 	SouHeisha	= 248, // 双兵舎
 	SuiHeisha	= 249, // 錘兵舎
 	DaiSouko	= 250; // 大倉庫	2020.02.05
+	JusoHeisha	= 253, // 重装兵舎	2026.11.29
+	Kineifu 	= 254; // 禁衛府	2026.11.29
 
 function isExistFacility(area, name) {
 	var isExisted = false;
@@ -2231,6 +2370,8 @@ function createFacilityEx(x, y, f, lv, area, canSkip = false){
 				||	(f == SouHeisha && Chek_Sigen(new lv_sort("双兵舎",0,"")) != 1)
 				||	(f == SuiHeisha && Chek_Sigen(new lv_sort("錘兵舎",0,"")) != 1)
 				||	(f == DaiSouko && Chek_Sigen(new lv_sort("大倉庫",0,"")) != 1)
+				||	(f == Kineifu && Chek_Sigen(new lv_sort("禁衛府",0,"")) != 1)
+				||	(f == JusoHeisha && Chek_Sigen(new lv_sort("重装兵舎",0,"")) != 1)
 				){
 					create = 1;
 				}
@@ -2261,6 +2402,8 @@ function createFacilityEx(x, y, f, lv, area, canSkip = false){
 			else if (f == SouHeisha && area[i].name.match(/^(双兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == SuiHeisha && area[i].name.match(/^(錘兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			else if (f == DaiSouko && area[i].name.match(/^(大倉庫)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
+			else if (f == Kineifu && area[i].name.match(/^(禁衛府)\s*.*?(\d+)/)		&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
+			else if (f == JusoHeisha && area[i].name.match(/^(重装兵舎)\s*.*?(\d+)/)	&& parseInt(RegExp.$2,10) < lv && Chek_Sigen(new lv_sort(RegExp.$1,parseInt(RegExp.$2,10)+1,"")) != 1) lvup = 1;
 			break;
 		}
 	}
@@ -2793,7 +2936,7 @@ function clearWaterwheelBox(){
 
 ///LvUP対象施設設のチェックボックスをクリアする
 function clearInifacBox(isClearRemoveBox = true) {
-	for (let i = 0; i <= 26; i++) {
+	for (let i = 0; i <= 28; i++) {
 		dom_unchecked('OPT_CHKBOX' + i);
 		dom_setText('OPT_CHKBOXLV' + i, 0);
 	}
@@ -2819,7 +2962,7 @@ function clearInifacBox(isClearRemoveBox = true) {
 function clearRemoveBox(){
 	dom_unchecked('OPT_REMOVE');
 
-	for(var i=0; i<=26; i++){
+	for(var i=0; i<=28; i++){
 		dom_unchecked('OPT_RM_CHKBOX' + i);
 		dom_setText('OPT_RM_CHKBOXLV' + i);
 	}
@@ -2973,7 +3116,7 @@ function clearInitRemainingRes(){
 
 // 武器・防具強化レベルのクリア
 function clearInitArmsArmor(){
-	for (var i = 1; i <= 21; i++) {
+	for (var i = 1; i <= 25; i++) {
 		dom_setText('OPT_BK_LV' + i);
 		dom_setText('OPT_BG_LV' + i);
 	}
@@ -2981,7 +3124,7 @@ function clearInitArmsArmor(){
 
 // 造兵時作成単位初期化
 function clearInitSoldier(){
-	for (var i = 1; i <= 21; i++) {
+	for (var i = 1; i <= 25; i++) {
 		dom_setText('OPT_SOL_ADD' + i);
 	}
 }
@@ -3472,7 +3615,7 @@ function loadAVCBox2(tVID){
 
 // @@@@ add 2011.09.07 @@@@
 function loadRoundTime() {
-	OPT_ROUND_TIME1 = GM_getValue(HOST+PGNAME+"OPT_ROUND_TIME1", LOAD_ROUND_TIME_180);
+	OPT_ROUND_TIME1 = GM_getValue(HOST+PGNAME+"OPT_ROUND_TIME1", DEFAULT_ROUND_TIME);
 	return OPT_ROUND_TIME1;
 }
 
@@ -3610,8 +3753,6 @@ function addInifacHtml(vId) {
 	Build_Box.appendChild(tr30);
 	tr30.appendChild(td31);
 
-//	ABfacContainer.appendChild(Build_Box);
-
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  0, " 拠点 　　　","中央の城・村・砦・要塞・城壁塔のLvを上げます。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  6, " 銅雀台 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td111, "Dummy" , "　", 0);
@@ -3620,23 +3761,23 @@ function addInifacHtml(vId) {
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  3, " 製鉄所 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  4, " 畑 　　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  5, " 倉庫 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
+	ccreateCheckBoxKai2(td111, "OPT_CHKBOX", 26, " 大倉庫 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td111, "Dummy" , "　", 0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  7, " 鍛冶場 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td111, "OPT_CHKBOX",  8, " 防具工場 　","自動でLv上げをする建築物にチェックをしてください。",0);
-	ccreateText(td111, "Dummy" , "　", 0);
 
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX",  9, " 練兵所 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 10, " 兵舎 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 11, " 弓兵舎 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 12, " 厩舎 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 14, " 兵器工房 　","自動でLv上げをする建築物にチェックをしてください。",0);
+	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 27, " 禁衛府 　　","自動でLv上げをする建築物にチェックをしてください。",0);
+	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 28, " 重装兵舎 　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td112, "Dummy" , "　", 0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 13, " 宿舎 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 20, " 大宿舎 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateText(td112, "Dummy" , "　", 0);
 	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 15, " 市場 　　　","自動でLv上げをする建築物にチェックをしてください。",0);
-	ccreateText(td112, "Dummy" , "　", 0);
-	ccreateCheckBoxKai2(td112, "OPT_CHKBOX", 26, " 大倉庫 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 
 	ccreateCheckBoxKai2(td113, "OPT_CHKBOX", 16, " 訓練所 　　","自動でLv上げをする建築物にチェックをしてください。",0);
 	ccreateCheckBoxKai2(td113, "OPT_CHKBOX", 21, " 遠征訓練所 ","自動でLv上げをする建築物にチェックをしてください。",0);
@@ -3703,23 +3844,23 @@ function addInifacHtml(vId) {
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	3, " 製鉄所 　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	4, " 畑 　　　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	5, " 倉庫 　　　","自動で削除する建築物にチェックをしてください。",0,1);
+	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 26, " 大倉庫 　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateText(td00111, "Dummy" , "　", 0);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	7, " 鍛冶場 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00111, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	8, " 防具工場 　","自動で削除する建築物にチェックをしてください。",0,0);
-	ccreateText(td00111, "Dummy" , "　", 0);
 
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX,	9, " 練兵所 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 10, " 兵舎 　　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 11, " 弓兵舎 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 12, " 厩舎 　　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 14, " 兵器工房 　","自動で削除する建築物にチェックをしてください。",0,0);
+	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 27, " 禁衛府 　　","自動で削除する建築物にチェックをしてください。",0,0);
+	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 28, " 重装兵舎 　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateText(td00112, "Dummy" , "　", 0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 13, " 宿舎 　　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 20, " 大宿舎 　　","自動で削除する建築物にチェックをしてください。",0,1);
 	ccreateText(td00112, "Dummy" , "　", 0);
 	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 15, " 市場 　　　","自動で削除する建築物にチェックをしてください。",0,0);
-	ccreateText(td00112, "Dummy" , "　", 0);
-	ccreateCheckBox3(td00112, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 26, " 大倉庫 　　","自動で削除する建築物にチェックをしてください。",0,1);
 
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 16, " 訓練所 　　","自動で削除する建築物にチェックをしてください。",0,0);
 	ccreateCheckBox3(td00113, "OPT_RM_CHKBOX", OPT_RM_CHKBOX, 21, " 遠征訓練所 ","自動で削除する建築物にチェックをしてください。",0,0);
@@ -3790,7 +3931,6 @@ function addInifacHtml(vId) {
 		tr400.style.backgroundColor =COLOR_TITLE;
 
 	var td401 = d.createElement("td");
-//		td401.style.padding = "2px";
 		ccreateCheckBox(td401, "OPT_KIFU", OPT_KIFU, " 軍費貯蓄", "この都市に来たら、自動的に軍費貯蓄します。", 0);
 
 	var tr411 = d.createElement("tr");
@@ -3826,8 +3966,8 @@ function addInifacHtml(vId) {
 			if (cb) cb.checked = true;
 
 			// 畑
-			var textbox  = $a('//input[@id="OPT_CHKBOXLV4"]'); textbox[0].value = 15;
-			var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = true;
+			dom_setText('OPT_CHKBOXLV4', 15);
+			dom_checked('OPT_CHKBOX4');
 
 			return true;
 		});
@@ -4200,6 +4340,51 @@ function addInifacHtml(vId) {
 	ccreateTextBox(td917,"OPT_BG_LV13", OPT_BG_LV[13],"","投石機の防具レベル",7,0);
 	ccreateTextBox(td918,"OPT_BG_LV10", OPT_BG_LV[10],"","斥候の防具レベル",7,0);
 	ccreateTextBox(td919,"OPT_BG_LV11", OPT_BG_LV[11],"","斥候騎兵の防具レベル",7,0);
+	ccreateText(td920, "dummy", "　", 0 );
+
+	// 3段目（天兵4兵種）を追加
+	ccreateText(td911, "dummy", "　", 0 );
+	ccreateText(td912, "dummy", "　", 0 );
+	ccreateText(td913, "dummy", "　", 0 );
+	ccreateText(td914, "dummy", "　", 0 );
+	ccreateText(td915, "dummy", "　", 0 );
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
+	ccreateText(td920, "dummy", "　", 0 );
+
+	ccreateText(td911, "dummy", "　", 0 );
+	ccreateText(td912, "dummy", "重装槍兵", 0 );
+	ccreateText(td913, "dummy", "重装弓兵", 0 );
+	ccreateText(td914, "dummy", "重装騎兵", 0 );
+	ccreateText(td915, "dummy", "禁軍兵", 0 );
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
+	ccreateText(td920, "dummy", "　", 0 );
+
+	ccreateText(td911, "dummy", "武器レベル", 0 );
+	ccreateTextBox(td912,"OPT_BK_LV21", OPT_BK_LV[21],"","重装槍兵の武器レベル",7,0);
+	ccreateTextBox(td913,"OPT_BK_LV23", OPT_BK_LV[23],"","重装弓兵の武器レベル",7,0);
+	ccreateTextBox(td914,"OPT_BK_LV22", OPT_BK_LV[22],"","重装騎兵の武器レベル",7,0);
+	ccreateTextBox(td915,"OPT_BK_LV24", OPT_BK_LV[24],"","禁軍兵の武器レベル",7,0);
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
+	ccreateText(td920, "dummy", "　", 0 );
+
+	ccreateText(td911, "dummy", "防具レベル", 0 );
+	ccreateTextBox(td912,"OPT_BG_LV21", OPT_BG_LV[21],"","重装槍兵の防具レベル",7,0);
+	ccreateTextBox(td913,"OPT_BG_LV23", OPT_BG_LV[23],"","重装弓兵の防具レベル",7,0);
+	ccreateTextBox(td914,"OPT_BG_LV22", OPT_BG_LV[22],"","重装騎兵の防具レベル",7,0);
+	ccreateTextBox(td915,"OPT_BG_LV24", OPT_BG_LV[24],"","禁軍兵の防具レベル",7,0);
+	ccreateText(td916, "dummy", "　", 0 );
+	ccreateText(td917, "dummy", "　", 0 );
+	ccreateText(td918, "dummy", "　", 0 );
+	ccreateText(td919, "dummy", "　", 0 );
 	ccreateButton(td920, "初期化", "武器・防具の設定レベルを消去します。", function() {clearInitArmsArmor();});
 
 
@@ -4516,6 +4701,24 @@ function SaveInifacBox(vId){
 		strSave += cgetTextBoxValue(opt) + DELIMIT2;
 	}
 
+	// 禁衛府(27)、重装兵舎(28)
+	for (i = 27; i <= 28; i++) {
+		strSave += cgetCheckBoxValue($("OPT_CHKBOX" + i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_CHKBOXLV" + i)) + DELIMIT2;
+		strSave += cgetCheckBoxValue($("OPT_RM_CHKBOX" + i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_RM_CHKBOXLV" + i)) + DELIMIT2;
+	}
+
+	// 天兵4兵種（重装槍兵:21, 重装騎兵:22, 重装弓兵:23, 禁軍兵:24）の武器LV/防具LV
+	for (i = 21; i <= 24; i++) {
+		var opt = $("OPT_BK_LV" + i);
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
+	}
+	for (i = 21; i <= 24; i++) {
+		var opt = $("OPT_BG_LV" + i);
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
+	}
+
 	// save
 	GM_setValue(HOST+PGNAME+vId, strSave);
 }
@@ -4540,10 +4743,10 @@ debugLog("=== Start Load_OPT ===");
 		OPT_RISE_KIFU_MAX	= 0;
 		OPT_RISE_KIFU		= 0;
 		OPT_REMOVE		= 0; // 2015.05.10
-		for(i=0; i<=26; i++){ OPT_CHKBOX[i]   = 0;}
-		for(i=0; i<=26; i++){ OPT_CHKBOXLV[i] = "0";}
-		for(i=0; i<=26; i++){ OPT_RM_CHKBOX[i]	 = 0;}	 // 2015.05.10
-		for(i=0; i<=26; i++){ OPT_RM_CHKBOXLV[i] = "0";} // 2015.05.10
+		for(i=0; i<=28; i++){ OPT_CHKBOX[i]   = 0;}
+		for(i=0; i<=28; i++){ OPT_CHKBOXLV[i] = "0";}
+		for(i=0; i<=28; i++){ OPT_RM_CHKBOX[i]	 = 0;}	 // 2015.05.10
+		for(i=0; i<=28; i++){ OPT_RM_CHKBOXLV[i] = "0";} // 2015.05.10
 
 		//市場変換処理用 （本拠地情報にデータがある）
 		var villages = loadVillages(HOST+PGNAME);
@@ -4581,8 +4784,8 @@ debugLog("=== Start Load_OPT ===");
 		OPT_MAXLV = 6;
 
 		// 兵作成情報
-		for (i=0;i<21;i++){ OPT_SOL_MAX[i] = 0; };
-		for (i=0;i<21;i++){ OPT_SOL_ADD[i] = 0; };
+		for (i=0;i<25;i++){ OPT_SOL_MAX[i] = 0; };
+		for (i=0;i<25;i++){ OPT_SOL_ADD[i] = 0; };
 		OPT_BLD_SOL   = 0;
 		OPT_BLD_WOOD  = 0;
 		OPT_BLD_STONE = 0;
@@ -4594,8 +4797,8 @@ debugLog("=== Start Load_OPT ===");
 		OPT_BLD_IRON  = 0;
 		OPT_BLD_RICE  = 0;
 
-		for (i=0;i<21;i++){ OPT_BK_LV[i] = 0; };
-		for (i=0;i<21;i++){ OPT_BG_LV[i] = 0; };
+		for (i=0;i<25;i++){ OPT_BK_LV[i] = 0; };
+		for (i=0;i<25;i++){ OPT_BG_LV[i] = 0; };
 		OPT_BKBG_CHK  = 0;
 
 		return;
@@ -4755,6 +4958,24 @@ debugLog("=== Start Load_OPT ===");
 		for (i=18;i<21;i++){
 			OPT_SOL_ADD[i] = forInt(Temp2[270 - 18 + i]);
 			if (isNaN(OPT_SOL_ADD[i])) { OPT_SOL_ADD[i]  = 0; };
+		}
+
+		// 禁衛府(27)、重装兵舎(28): Temp2[273..280]
+		if(Temp2[273] == ""){return;}
+		for (i = 27; i <= 28; i++) {
+			var offset = 273 + (i - 27) * 4;
+			OPT_CHKBOX[i]	   = forInt(Temp2[offset]);
+			OPT_CHKBOXLV[i]    = forInt(Temp2[offset + 1]);
+			OPT_RM_CHKBOX[i]   = forInt(Temp2[offset + 2]);
+			OPT_RM_CHKBOXLV[i] = forInt(Temp2[offset + 3]);
+		}
+
+		// 天兵4兵種の武器LV/防具LV: Temp2[281..288]
+		for (i = 21; i <= 24; i++) {
+			OPT_BK_LV[i] = forInt(Temp2[281 + (i - 21)]);
+		}
+		for (i = 21; i <= 24; i++) {
+			OPT_BG_LV[i] = forInt(Temp2[285 + (i - 21)]);
 		}
 	}
 }
@@ -5714,7 +5935,9 @@ function getBuildResources(constructorName, level){
 	 {wood: 64788384, stone: 64832874, iron: 67684251, food: 34844518, time: 302672},
 	 {wood: 95216829, stone: 95261319, iron: 99199427, food: 51145472, time: 388765},
 	 {wood: 138871424, stone: 138915914, iron: 144413113, food: 74531861, time: 492077},
-	]
+	],
+	'禁衛府': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}),
+	'重装兵舎': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}),
   };
 
   if (typeof resources[constructorName][level] == 'undefined') {
