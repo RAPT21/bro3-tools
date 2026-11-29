@@ -228,7 +228,7 @@ var OPT_BUILD_VID;
 
 
 //グローバル変数
-var INTERVAL  = 2000; // + Math.floor( Math.random() * 5000 );			// 負荷対策 回線速度によっては正常動作しない時があります。その際は数値を増やしてください。1秒=1000
+var INTERVAL  = 2000;	// 負荷対策 回線速度によっては正常動作しない時があります。その際は数値を増やしてください。1秒=1000
 var HOST = location.hostname; //アクセスURLホスト
 var PGNAME = "_Auto_Bilder_5zen_v1.21_20140220"; //グリモン領域への保存時のPGの名前
 var TIMEOUT_URL ="/false/login_sessionout.php"; //タイムアウト時のURLの一部
@@ -518,7 +518,6 @@ var ShopFlg = false;
 					var nName = nText.snapshotItem(0).innerHTML.split(":");
 					if (nName[0].length != 12) {
 						// 内政武将がセットされている場合
-						// alert("内政武将は " + nName[0].trim() + " です");
 						q$.get(SERVER_BASE+"/card/domestic_setting.php#ptop",function(x){
 							var htmldoc = document.createElement("html");
 								htmldoc.innerHTML = x;
@@ -546,9 +545,6 @@ var ShopFlg = false;
 
 	//兵士作成画面なら作成中兵士を取得
 	if (location.pathname == "/facility/facility.php") {
-
-		//var actionType = TYPE_FACILITY + getParameter("x") + getParameter("y");
-
 		q$.get(SERVER_BASE+"/facility/facility.php?x=" + getParameter("x") + "&y=" + getParameter("y") + "#ptop",function(x){
 			var htmldoc = document.createElement("html");
 				htmldoc.innerHTML = x;
@@ -558,9 +554,7 @@ var ShopFlg = false;
 				openIniBilderBox();
 			}
 		});
-
 	}
-
 })();
 
 function log() { console.log.apply(console, Array.slice(arguments)); }
@@ -651,10 +645,7 @@ function settleVillages(z){
 	function checkFame() {
 
 		//現在の名声MAX取得
-		var fameMAX;
-
-		// 2014.08.20 ここから
-		fameMAX = 0;
+		var fameMAX = 0;
 		try {
 			var fameText = $x('id("status_left")/img[contains(@src,"ico_fame.gif")]').nextSibling;
 			if( fameText ) {
@@ -669,7 +660,6 @@ function settleVillages(z){
 				fameMAX = parseInt(tmp[2],10);
 			}
 		}
-		// 2014.08.20 ここまで
 
 		//作成中の拠点の数
 		var lists = cloadData(HOST+"ReserveList", "[]", true, true);
@@ -690,7 +680,7 @@ function settleVillages(z){
 		}
 		else {
 			//拠点作成に必要な名声
-			var bldtbl = [17, 35, 54, 80, 112, 150, 195, 248, 310, 1000];
+			var bldtbl = [17, 35, 54, 80, 112, 150, 195, 248, 310, 99999];
 
 			//現在の拠点の数
 			var villageLength = $a('//ul/li/a[contains(@href,"/village_change.php?village_id")]').length; //拠点数－１になる
@@ -763,8 +753,6 @@ function checkVillageLength() {
 					var villages = loadVillages(HOST+PGNAME);
 					var tid=setTimeout(function(){
 						location.href = villages[0][IDX_URL];},INTERVAL);
-					//新規拠点に移動
-					//jumpNewVillage();
 				}
 			});
 		}, INTERVAL);
@@ -2236,7 +2224,6 @@ function switchToAutoLevelUp(vId, isFort){
 		Temp2[2] = 1;	// 石切り場
 		Temp2[3] = 1;	// 製鉄所
 		Temp2[4] = 1;	// 畑
-//		Temp2[6] = 1;	// 銅雀台
 		Temp2[263] = 1;	// 大倉庫
 
 		Temp2[183] = 0; // OPT_REMOVE
@@ -2653,8 +2640,6 @@ function forwardNextVillage(){
 	var nextTime = getNextTime(location.hostname, nowTime);
 	var waitTime = nextTime - nowTime;
 	var roundTime = 0;
-
-// @@ add 2011.10.04 @@
 
 	if (tidMain2 != undefined) { clearInterval(tidMain2); }
 
@@ -3353,7 +3338,6 @@ function addIniBilderHtml() {
 			ABContainer.appendChild(ShopBox);
 		}
 	}
-	//document.getElementById("dispMode" + types[i]).value;
 
 	//拠点設定リンクの作成
 	var tbl = d.createElement("table");
@@ -3406,7 +3390,7 @@ function addIniBilderHtml() {
 
 			//各拠点の設定画面リンク
 			var vname = villages[i][IDX_BASE_NAME];
-			if(vname != ""){	// add 2012.09.06
+			if(vname != ""){
 				vId2 = villages[i][IDX_XY];
 
 				var td00 = d.createElement("div");
@@ -3441,7 +3425,7 @@ function addIniBilderHtml() {
 				tr.appendChild(actionsTd);
 				var actions = sortAction(villages[i][IDX_ACTIONS]);
 				var nowTime = new Date();
-				// 2013.12.19 ここから
+
 				var cntOldData = 0;
 				for (var j = actions.length -1; j > -1; j--) {
 					var actionDiv = createActionDiv(actions[j], nowTime, villages[i][IDX_XY], location.hostname);
@@ -3466,7 +3450,6 @@ function addIniBilderHtml() {
 						actionsTd.appendChild(actionDiv);
 					}
 				}
-				// 2013.12.19 ここまで
 
 				//設定ボタン
 				var settingTd = document.createElement("td");
@@ -3489,13 +3472,13 @@ function addIniBilderHtml() {
 					var vId = this.getAttribute('vId');
 					openInifacBox(vId);
 				}, true);
-			}	// add 2012.09.06
+			}
 		}
 		saveVillages(HOST+PGNAME, villages);
 	}
 
 
-	//拠点作成状況の表示 2012.04.09
+	//拠点作成状況の表示
 	var tbl2 = d.createElement("table");
 	tbl2.style.border ="0px";
 	var lists = cloadData(HOST+"ReserveList", "[]", true, true);
@@ -3622,14 +3605,11 @@ function loadRoundTime() {
 //ステイタス取得HTML追加
 function addInifacHtml(vId) {
 
-// add 2011.09.27 設定画面移動 @@@@
+	// 設定画面移動
 	var popupLeft = GM_getValue(location.hostname + PGNAME + "_popup_left2", 10);
 	var popupTop = GM_getValue(location.hostname + PGNAME + "_popup_top2", 10);
 	if (popupLeft < 0) popupLeft = 0;
 	if (popupTop < 0) popupTop = 0;
-
-// end
-
 
 	//表示コンテナ作成
 	var ABfacContainer = d.createElement("div");
@@ -3651,23 +3631,24 @@ function addInifacHtml(vId) {
 	d.body.appendChild(ABfacContainer);
 
 	$e(ABfacContainer, "mousedown", function(event){
-				if( event.target != $("ABfacContainer")) {return false;}
-				g_MD="ABfacContainer";
-				g_MX=event.pageX-parseInt(this.style.left,10);
-				g_MY=event.pageY-parseInt(this.style.top,10);
-				event.preventDefault();});
+		if( event.target != $("ABfacContainer")) {return false;}
+		g_MD="ABfacContainer";
+		g_MX=event.pageX-parseInt(this.style.left,10);
+		g_MY=event.pageY-parseInt(this.style.top,10);
+		event.preventDefault();
+	});
 	$e(d, "mousemove", function(event){
-				if(g_MD != "ABfacContainer") return true;
-				var ABfacContainer = $("ABfacContainer");
-				if( !ABfacContainer ) return true;
-				var popupLeft = event.pageX - g_MX;
-				var popupTop  = event.pageY - g_MY;
-				ABfacContainer.style.left = popupLeft + "px";
-				ABfacContainer.style.top = popupTop + "px";
-				//ポップアップ位置を永続保存
-				GM_setValue(location.hostname + PGNAME + "_popup_left2", popupLeft);
-				GM_setValue(location.hostname + PGNAME + "_popup_top2", popupTop);
-				});
+		if(g_MD != "ABfacContainer") return true;
+		var ABfacContainer = $("ABfacContainer");
+		if( !ABfacContainer ) return true;
+		var popupLeft = event.pageX - g_MX;
+		var popupTop  = event.pageY - g_MY;
+		ABfacContainer.style.left = popupLeft + "px";
+		ABfacContainer.style.top = popupTop + "px";
+		//ポップアップ位置を永続保存
+		GM_setValue(location.hostname + PGNAME + "_popup_left2", popupLeft);
+		GM_setValue(location.hostname + PGNAME + "_popup_top2", popupTop);
+	});
 	$e(d, "mouseup", function(event){g_MD="";});
 
 	// ===== 作業拠点名 =====
@@ -3797,7 +3778,7 @@ function addInifacHtml(vId) {
 	ccreateButton(td31, "遠征訓練",		"遠征訓練所までの設定にします。",			function() {InitPreset_03();});
 	ccreateButton(td31, "初期化",		"自動建設設定を消去します。",				function() {clearInifacBox();});
 
-	// ===== 自動削除 ===== 2015.05.10
+	// ===== 自動削除 =====
 	var Remove_Box = d.createElement("table");
 		Remove_Box.style.border = "solid 2px black";
 		Remove_Box.style.margin = "0px 4px 4px 0px";
@@ -3907,17 +3888,15 @@ function addInifacHtml(vId) {
 	tr311.appendChild(td311);
 	tr311.appendChild(td312);
 
-//	ABfacContainer.appendChild(Market_Box);
+	ccreateTextBox(td311, "OPT_RISE_MAX",	OPT_RISE_MAX,					"自動変換開始量 ",	"自動で糧を他の資源に変換し始める量指定します。", 9, 5);
+	ccreateTextBox(td311, "OPT_TO_WOOD",	OPT_TO_WOOD,					"木に変換する量 ",	"自動で木に変換する糧の量を指定します。", 9, 5);
+	ccreateTextBox(td311, "OPT_TO_STONE",	OPT_TO_STONE,					"石に変換する量 ",	"自動で石に変換する糧の量を指定します。", 9, 5);
+	ccreateTextBox(td311, "OPT_TO_IRON",	OPT_TO_IRON,					"鉄に変換する量 ",	"自動で鉄に変換する糧の量を指定します。", 9, 5);
 
-	ccreateTextBox(td311, "OPT_RISE_MAX",		OPT_RISE_MAX,										"自動変換開始量 ",	"自動で糧を他の資源に変換し始める量指定します。", 9, 5);
-	ccreateTextBox(td311, "OPT_TO_WOOD",		OPT_TO_WOOD,										"木に変換する量 ",	"自動で木に変換する糧の量を指定します。", 9, 5);
-	ccreateTextBox(td311, "OPT_TO_STONE",		OPT_TO_STONE,										"石に変換する量 ",	"自動で石に変換する糧の量を指定します。", 9, 5);
-	ccreateTextBox(td311, "OPT_TO_IRON",		OPT_TO_IRON,										"鉄に変換する量 ",	"自動で鉄に変換する糧の量を指定します。", 9, 5);
-
-	ccreateComboBox(td312, "OPT_ICHIBA_PA", OPT_ICHIBA_PATS, OPT_ICHIBA_PA, "変換パターン　 ",		"平均変換：糧が一定量になった際に指定している一番少ない資源へ変換します。\n一括変換：糧が一定量になった際に指定してある資源を指定値変換します。\nスマート変換：糧が一定量になった際に保有資源が均一になるよう一括変換します。\n余剰分変換：糧が一定量になった際に超過分を他資源が均一になるよう一括変換します。",5);
-	ccreateTextBox(td312, "OPT_MAX_WOOD",	OPT_MAX_WOOD,											"木の最大保持量 ",	"木の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
-	ccreateTextBox(td312, "OPT_MAX_STONE",	OPT_MAX_STONE,									"石の最大保持量 ",	"石の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
-	ccreateTextBox(td312, "OPT_MAX_IRON",	OPT_MAX_IRON,											"鉄の最大保持量 ",	"鉄の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
+	ccreateComboBox(td312, "OPT_ICHIBA_PA", OPT_ICHIBA_PATS, OPT_ICHIBA_PA, "変換パターン　 ",	"平均変換：糧が一定量になった際に指定している一番少ない資源へ変換します。\n一括変換：糧が一定量になった際に指定してある資源を指定値変換します。\nスマート変換：糧が一定量になった際に保有資源が均一になるよう一括変換します。\n余剰分変換：糧が一定量になった際に超過分を他資源が均一になるよう一括変換します。",5);
+	ccreateTextBox(td312, "OPT_MAX_WOOD",	OPT_MAX_WOOD,					"木の最大保持量 ",	"木の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
+	ccreateTextBox(td312, "OPT_MAX_STONE",	OPT_MAX_STONE,					"石の最大保持量 ",	"石の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
+	ccreateTextBox(td312, "OPT_MAX_IRON",	OPT_MAX_IRON,					"鉄の最大保持量 ",	"鉄の最大保持量を設定します（0で倉庫上限まで）", 10, 5);
 
 	// ===== 寄付設定 =====
 
@@ -4131,8 +4110,6 @@ function addInifacHtml(vId) {
 		tr821.appendChild(td829);
 		tr821.appendChild(td830);
 
-//	ABfacContainer.appendChild(Soldier_Box);
-
 	ccreateText(td811, "dummy", "　", 0 );
 	ccreateText(td812, "dummy", "槍兵", 0 );
 	ccreateText(td813, "dummy", "弓兵", 0 );
@@ -4165,16 +4142,6 @@ function addInifacHtml(vId) {
 	ccreateTextBox(td818,"OPT_SOL_ADD18", OPT_SOL_ADD[18],"","戦斧兵の作成単位",7,0);
 	ccreateTextBox(td819,"OPT_SOL_ADD19", OPT_SOL_ADD[19],"","双剣兵の作成単位",7,0);
 	ccreateTextBox(td820,"OPT_SOL_ADD20", OPT_SOL_ADD[20],"","大錘兵の作成単位",7,0);
-
-//	ccreateText(td811, "dummy", "　", 0 );
-//	ccreateText(td812, "dummy", "　", 0 );
-//	ccreateText(td813, "dummy", "　", 0 );
-//	ccreateText(td814, "dummy", "　", 0 );
-//	ccreateText(td815, "dummy", "　", 0 );
-//	ccreateText(td816, "dummy", "　", 0 );
-//	ccreateText(td817, "dummy", "　", 0 );
-//	ccreateText(td818, "dummy", "　", 0 );
-//	ccreateText(td819, "dummy", "　", 0 );
 
 	ccreateText(td821, "dummy", "　", 0 );
 	ccreateText(td822, "dummy", "剣兵", 0 );
@@ -4230,21 +4197,21 @@ function addInifacHtml(vId) {
 		td91.style.padding = "3px";
 
 	var tr911 = d.createElement("tr");
-	var td911 = d.createElement("td");		td911.style.padding = "3px";		td911.style.verticalAlign = "bottom";
-	var td912 = d.createElement("td");		td912.style.padding = "3px";		td912.style.verticalAlign = "top";	td912.style.textAlign = "center";
-	var td913 = d.createElement("td");		td913.style.padding = "3px";		td913.style.verticalAlign = "top";	td913.style.textAlign = "center";
-	var td914 = d.createElement("td");		td914.style.padding = "3px";		td914.style.verticalAlign = "top";	td914.style.textAlign = "center";
-	var td915 = d.createElement("td");		td915.style.padding = "3px";		td915.style.verticalAlign = "top";	td915.style.textAlign = "center";
-	var td916 = d.createElement("td");		td916.style.padding = "3px";		td916.style.verticalAlign = "top";	td916.style.textAlign = "center";
-	var td917 = d.createElement("td");		td917.style.padding = "3px";		td917.style.verticalAlign = "top";	td917.style.textAlign = "center";
-	var td918 = d.createElement("td");		td918.style.padding = "3px";		td918.style.verticalAlign = "top";	td918.style.textAlign = "center";
-	var td919 = d.createElement("td");		td919.style.padding = "3px";		td919.style.verticalAlign = "top";	td919.style.textAlign = "center";
-	var td920 = d.createElement("td");		td920.style.padding = "3px";		td920.style.verticalAlign = "top";	td920.style.textAlign = "center";
-	var td921 = d.createElement("td");		td921.style.padding = "3px";		td921.style.verticalAlign = "top";	td921.style.textAlign = "center";
-	var td922 = d.createElement("td");		td922.style.padding = "3px";		td922.style.verticalAlign = "top";	td922.style.textAlign = "center";
-	var td923 = d.createElement("td");		td923.style.padding = "3px";		td923.style.verticalAlign = "top";	td923.style.textAlign = "center";
-	var td924 = d.createElement("td");		td924.style.padding = "3px";		td924.style.verticalAlign = "top";	td924.style.textAlign = "center";
-	var td925 = d.createElement("td");		td925.style.padding = "3px";		td925.style.verticalAlign = "top";	td925.style.textAlign = "center";
+	var td911 = d.createElement("td");	td911.style.padding = "3px";	td911.style.verticalAlign = "bottom";
+	var td912 = d.createElement("td");	td912.style.padding = "3px";	td912.style.verticalAlign = "top";	td912.style.textAlign = "center";
+	var td913 = d.createElement("td");	td913.style.padding = "3px";	td913.style.verticalAlign = "top";	td913.style.textAlign = "center";
+	var td914 = d.createElement("td");	td914.style.padding = "3px";	td914.style.verticalAlign = "top";	td914.style.textAlign = "center";
+	var td915 = d.createElement("td");	td915.style.padding = "3px";	td915.style.verticalAlign = "top";	td915.style.textAlign = "center";
+	var td916 = d.createElement("td");	td916.style.padding = "3px";	td916.style.verticalAlign = "top";	td916.style.textAlign = "center";
+	var td917 = d.createElement("td");	td917.style.padding = "3px";	td917.style.verticalAlign = "top";	td917.style.textAlign = "center";
+	var td918 = d.createElement("td");	td918.style.padding = "3px";	td918.style.verticalAlign = "top";	td918.style.textAlign = "center";
+	var td919 = d.createElement("td");	td919.style.padding = "3px";	td919.style.verticalAlign = "top";	td919.style.textAlign = "center";
+	var td920 = d.createElement("td");	td920.style.padding = "3px";	td920.style.verticalAlign = "top";	td920.style.textAlign = "center";
+	var td921 = d.createElement("td");	td921.style.padding = "3px";	td921.style.verticalAlign = "top";	td921.style.textAlign = "center";
+	var td922 = d.createElement("td");	td922.style.padding = "3px";	td922.style.verticalAlign = "top";	td922.style.textAlign = "center";
+	var td923 = d.createElement("td");	td923.style.padding = "3px";	td923.style.verticalAlign = "top";	td923.style.textAlign = "center";
+	var td924 = d.createElement("td");	td924.style.padding = "3px";	td924.style.verticalAlign = "top";	td924.style.textAlign = "center";
+	var td925 = d.createElement("td");	td925.style.padding = "3px";	td925.style.verticalAlign = "top";	td925.style.textAlign = "center";
 
 	Blacksmith_Box.appendChild(tr900);
 		tr900.appendChild(td900);
@@ -4387,7 +4354,6 @@ function addInifacHtml(vId) {
 	ccreateText(td919, "dummy", "　", 0 );
 	ccreateButton(td920, "初期化", "武器・防具の設定レベルを消去します。", function() {clearInitArmsArmor();});
 
-
 	// ===== 残す資源量 ====
 
 	var Storage_Box = d.createElement("table");
@@ -4472,7 +4438,6 @@ function addInifacHtml(vId) {
 		q$(this).attr("value","保存中");
 		q$(this).attr("id","AFSaveButton");
 		SaveInifacBox(ABfacContainer.getAttribute('vId'));
-		//alert("保存しました");
 		setTimeout(function(){ q$("#AFSaveButton").attr("value","保存"); },200);
 	});
 	ccreateButton(td711, "閉じる", "設定内容を保存せず閉じます", function() {
@@ -4488,7 +4453,6 @@ function addInifacHtml(vId) {
 
 	if (vId == villages[0][IDX_XY]) {
 		ccreateButton(td711, "市場情報初期化", "市場情報を初期化します", function() {
-
 			csaveData(HOST+"ShopList",[],true,true);
 			closeIniBilderBox();
 			openIniBilderBox();
@@ -4639,12 +4603,12 @@ function SaveInifacBox(vId){
 	}
 
 	// 水車村 2015.05.23
-	strSave += cgetCheckBoxValue($("OPT_1112MURA")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_0001S5MURA")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAN")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAE")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAW")) + DELIMIT2; // (removed)
-	strSave += cgetCheckBoxValue($("OPT_PLANT5MURAS")) + DELIMIT2; // (removed)
+	strSave += 0 + DELIMIT2; // (removed) OPT_1112MURA
+	strSave += 0 + DELIMIT2; // (removed) OPT_0001S5MURA
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAN
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAE
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAW
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT5MURAS
 	strSave += cgetCheckBoxValue($("OPT_1111Q1MURA")) + DELIMIT2; // (removed) OPT_0001S7MURA -> OPT_1111Q1MURA
 	strSave += cgetCheckBoxValue($("OPT_1111Q2MURA")) + DELIMIT2; // (removed) OPT_0001S3MURA -> OPT_1111Q2MURA
 	strSave += cgetCheckBoxValue($("OPT_S9YOUSAI")) + DELIMIT2; // (removed) OPT_0000S8MURA -> OPT_S9YOUSAI
@@ -4652,53 +4616,33 @@ function SaveInifacBox(vId){
 	strSave += cgetCheckBoxValue($("OPT_SHUKUSHA")) + DELIMIT2;
 	strSave += cgetCheckBoxValue($("OPT_DAISHUKUSHA")) + DELIMIT2;
 
-	strSave += cgetCheckBoxValue($("OPT_PLANT9MURA74")) + DELIMIT2; // (removed)
-
-	strSave += cgetCheckBoxValue($("OPT_1111S4MURA")) + DELIMIT2; // (removed)
-
-	strSave += cgetCheckBoxValue($("OPT_0000S6MURA")) + DELIMIT2; // (removed)
+	strSave += 0 + DELIMIT2; // (removed) OPT_PLANT9MURA74
+	strSave += 0 + DELIMIT2; // (removed) OPT_1111S4MURA
+	strSave += 0 + DELIMIT2; // (removed) OPT_0000S6MURA
 
 	// @2019.01.10: 戦斧兵,双剣兵,大錘兵の武器LV/防具LV
-	for (i=18;i<21;i++){
+	for (i=18;i<=20;i++){
 		var opt = $("OPT_BK_LV" + i);
-		if (cgetTextBoxValue(opt) > 10) { // 10上限
-			strSave += "10" + DELIMIT2;
-		} else {
-			strSave += cgetTextBoxValue(opt) + DELIMIT2;
-		}
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
 	}
-	for (i=18;i<21;i++){
+	for (i=18;i<=20;i++){
 		var opt = $("OPT_BG_LV" + i);
-		if (cgetTextBoxValue(opt) > 10) { // 10上限
-			strSave += "10" + DELIMIT2;
-		} else {
-			strSave += cgetTextBoxValue(opt) + DELIMIT2;
-		}
+		strSave += (cgetTextBoxValue(opt) > 10 ? "10" : cgetTextBoxValue(opt)) + DELIMIT2;
 	}
 
 	// 斧、双、錘、大倉庫
 	strSave += cgetCheckBoxValue($("OPT_SOUKO_DAISOUKO")) + DELIMIT2;
 	for(i=23; i<=26;i++){
-		var opt1 = $("OPT_CHKBOX"+i);
-		strSave += cgetCheckBoxValue(opt1) + DELIMIT2;
-
-		var opt2 = $("OPT_CHKBOXLV" + i);
-		strSave += cgetTextBoxValue(opt2) + DELIMIT2;
-
-		var opt3 = $("OPT_RM_CHKBOX"+i);
-		strSave += cgetCheckBoxValue(opt3) + DELIMIT2;
-
-		var opt4 = $("OPT_RM_CHKBOXLV" + i);
-		strSave += cgetTextBoxValue(opt4) + DELIMIT2;
+		strSave += cgetCheckBoxValue($("OPT_CHKBOX"+i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_CHKBOXLV" + i)) + DELIMIT2;
+		strSave += cgetCheckBoxValue($("OPT_RM_CHKBOX"+i)) + DELIMIT2;
+		strSave += cgetTextBoxValue($("OPT_RM_CHKBOXLV" + i)) + DELIMIT2;
 	}
-
-	for (i=18;i<21;i++){
-		var opt = $("OPT_SOL_MAX" + i);
-		strSave += cgetTextBoxValue(opt) + DELIMIT2;
+	for (i=18;i<=20;i++){
+		strSave += cgetTextBoxValue($("OPT_SOL_MAX" + i)) + DELIMIT2;
 	}
-	for (i=18;i<21;i++){
-		var opt = $("OPT_SOL_ADD" + i);
-		strSave += cgetTextBoxValue(opt) + DELIMIT2;
+	for (i=18;i<=20;i++){
+		strSave += cgetTextBoxValue($("OPT_SOL_ADD" + i)) + DELIMIT2;
 	}
 
 	// 禁衛府(27)、重装兵舎(28)
@@ -4900,7 +4844,7 @@ debugLog("=== Start Load_OPT ===");
 		}
 
 		OPT_BKBG_CHK	= forInt(Temp2[181]);
-		//OPT_DORM		= forInt(Temp2[182]);			// 2013.12.26
+		//OPT_DORM		= forInt(Temp2[182]);			// 2026.11.29削除
 
 		// 2015.05.10
 		if(Temp2[183] == ""){return;}
@@ -4991,7 +4935,6 @@ function getUserProf(htmldoc) {
 		var item = landElems.snapshotItem(i);
 
 		if (!isLandList) {
-			// 2012.01.11 新プロフィール画面対応
 			var childElement = getChildElement(item, 0);
 			if (childElement && trim(childElement.innerHTML) === "名前") {
 				isLandList = true;
@@ -5005,7 +4948,6 @@ function getUserProf(htmldoc) {
 		var url = nameElem.href;
 
 		//座標項目を取得
-		//var xy = "(" + getChildElement(item, 1).innerHTML + ")";
 		getChildElement(item, 1).innerHTML.match(/(-?[0-9]+)\,\s*(-?[0-9]+)/i)
 		var xy = `(${RegExp.$1},${RegExp.$2})`;
 
@@ -5200,7 +5142,7 @@ function generateDateString(date) {
 function generateDateString2(date) {
 	var res = "" + padZero(date.getMonth() + 1) + "/" + padZero(date.getDate()) +
 		" " + padZero(date.getHours()) + ":" + padZero(date.getMinutes()) +
-		":" + padZero(date.getSeconds());;
+		":" + padZero(date.getSeconds());
 	return res;
 }
 
@@ -5936,8 +5878,8 @@ function getBuildResources(constructorName, level){
 	 {wood: 95216829, stone: 95261319, iron: 99199427, food: 51145472, time: 388765},
 	 {wood: 138871424, stone: 138915914, iron: 144413113, food: 74531861, time: 492077},
 	],
-	'禁衛府': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}),
-	'重装兵舎': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}),
+	'禁衛府': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}), // ダミー値
+	'重装兵舎': new Array(15).fill({wood: 100, stone: 100, iron: 100, food: 100, time: 99999}), // ダミー値
   };
 
   if (typeof resources[constructorName][level] == 'undefined') {
@@ -5981,8 +5923,7 @@ debugLog("=== Start getSoldier ===");
 	// 造兵指示がない場合はスキップ
 	if (OPT_BLD_SOL == 0) { return; }
 	var result = new Array();
-	//							 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8
-	var attackerData = new Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);		// update 2014.03.07
+	var attackerData = new Array(17).fill(0);
 
 	var tid=setTimeout(function(){
 
@@ -6016,8 +5957,7 @@ function addSoldierCount(total, add) {
 
 	if (total == undefined) total = new Array();
 	if (total == undefined) {
-		//				  1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8
-		total = new Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
+		total = new Array(17).fill(0);
 	}
 
 	if (add.snapshotLength == 12) {
@@ -6268,7 +6208,7 @@ debugLog("=== Start ichibaChange ===");
 	}
 
 	if(OPT_ICHIBA != 1) {
-		//alert("市場自動変換未指定");
+		// 市場自動変換未指定
 		return;
 	}
 
@@ -6291,7 +6231,7 @@ debugLog("=== Start ichibaChange ===");
 
 	if(OPT_ICHIBA_PATS[4] != OPT_ICHIBA_PA) {
 
-		// @@ 2011.06.22 設定上限が0以下の場合倉庫上限に変更
+		// 設定上限が0以下の場合倉庫上限に変更
 		if (OPT_MAX_WOOD  < 1) { OPT_MAX_WOOD  = RES_NOW["storagemax"]; }
 		if (OPT_MAX_STONE < 1) { OPT_MAX_STONE = RES_NOW["storagemax"]; }
 		if (OPT_MAX_IRON  < 1) { OPT_MAX_IRON  = RES_NOW["storagemax"]; }
@@ -6318,7 +6258,7 @@ debugLog("=== Start ichibaChange ===");
 			return;
 		}
 
-		// 一番市場レベルの高い拠点へジャンプ 2012.04.13
+		// 一番市場レベルの高い拠点へジャンプ
 		var shoplist = cloadData(HOST+"ShopList","[]",true,true);
 		if (shoplist.length == 0) { return; }
 		shoplist.sort( function(a,b) { return parseInt(b.lv,10) - parseInt(a.lv,10);});
@@ -6358,7 +6298,6 @@ debugLog("=== Start ichibaChange ===");
 			} else	if((OPT_TO_STONE > 0) && ( RES_NOW["stone"] == min_sigen ))	{	changeResorceToResorce(RICE, OPT_TO_STONE, STONE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
 			} else	if((OPT_TO_IRON  > 0) && ( RES_NOW["iron"]	== min_sigen ))	{	changeResorceToResorce(RICE, OPT_TO_IRON, IRON, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"], ichiba_x, ichiba_y);
 			}
-//			var tid=setTimeout(function(){location.reload(false);},INTERVAL);
 			return;
 		}
 
@@ -6367,13 +6306,12 @@ debugLog("=== Start ichibaChange ===");
 			var percent = OPT_ICHIBA_LV_TABLE[shoplist[0].lv];
 			console.log("市場変換率:" + percent*100.0 + "%");
 			if(OPT_RISE_MAX < OPT_TO_WOOD+OPT_TO_STONE+OPT_TO_IRON){
-//				alert("変換する総合計より糧の値を大きくしてください。");
+				// alert("変換する総合計より糧の値を大きくしてください。");
 			}else{
 				if(CHG_NOW["wood"]	== 1)	{	changeResorceToResorce(RICE, OPT_TO_WOOD,	WOOD, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"],	ichiba_x,	ichiba_y);	}
 				if(CHG_NOW["stone"] == 1)	{	changeResorceToResorce(RICE, OPT_TO_STONE,	STONE, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"],	ichiba_x,	ichiba_y);	}
 				if(CHG_NOW["iron"]	== 1)	{	changeResorceToResorce(RICE, OPT_TO_IRON,	IRON, percent, RES_NOW["wood"], RES_NOW["stone"], RES_NOW["iron"], RES_NOW["rice"],	ichiba_x,	ichiba_y);	}
 			}
-//			var tid=setTimeout(function(){location.reload(false);},INTERVAL);
 			return;
 		}
 
