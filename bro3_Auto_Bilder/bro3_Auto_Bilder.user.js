@@ -97,12 +97,11 @@
 // 2026.08.28 重装弓兵などサポート外兵種があっても、武器防具LVUPが動作するように修正
 //				このバージョンでは天兵（重装槍兵、重装弓兵、重装騎兵、禁軍兵）はサポートしていません
 // 2026.11.28 市場自動変換、軍費貯蓄が連続実行されないように（60秒以内は実行しないよう対処）
-// 2026.11.29
-// 自動内政スキル発動機能を削除
-// 未参照関数、未参照変数、不要なコメントを削除
-// バグ修正（過去ログ削除・造兵判定・錘兵舎LVUP・市場LV降順ソート処理）
-// 自動建設・自動削除で禁衛府・重装兵舎に対応、自動武器・防具強化で天兵対応
-// 本改修に伴い設定画面のレイアウト調整
+// 2026.11.29 自動内政スキル発動機能を削除
+//				未参照関数、未参照変数、不要なコメントを削除
+//				バグ修正（過去ログ削除・造兵判定・錘兵舎LVUP・市場LV降順ソート処理）
+//				自動建設・自動削除で禁衛府・重装兵舎に対応、自動武器・防具強化で天兵対応
+//				本改修に伴い設定画面のレイアウト調整
 
 var VERSION = "2026.11.29"; 	// バージョン情報
 
@@ -3286,12 +3285,12 @@ function addIniBilderHtml() {
 	typeDiv.appendChild(selectBox);
 
 	// 巡回時間
-	const optionLength = 1 + (DEFAULT_ROUND_TIME - MIN_ROUND_TIME) / ROUND_TIME_STEP;
-	const options = Array.from({ length: optionLength }, (_, i) => {
-		const v = MIN_ROUND_TIME + i * ROUND_TIME_STEP;
-		return [`${v}sec`, v];
-	});
-
+	// 運営側ライブラリ(Prototype.js等)の干渉により
+	// Array.from({ length: ... }) が正しく解釈できないことがあるため、標準の for ループを使用
+	const options = [];
+	for (let v = MIN_ROUND_TIME; v <= DEFAULT_ROUND_TIME; v += ROUND_TIME_STEP) {
+		options.push([`${v}sec`, v]);
+	}
 	for (var i = 0; i < options.length; i++) {
 		var elem = document.createElement("option");
 		elem.innerHTML = options[i][0];
