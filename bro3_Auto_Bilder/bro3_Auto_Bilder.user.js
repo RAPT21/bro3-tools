@@ -4632,6 +4632,7 @@ function SaveInifacBox(vId){
 		}
 	}
 	strSave += cgetCheckBoxValue($("OPT_BKBG_CHK")) + DELIMIT2; 		//自動武器・防具強化するかのフラグ
+	strSave += "0" + DELIMIT2; 		// (removed) OPT_DORM の位置合わせ用ダミー
 
 	// 自動削除 2015.05.10
 	strSave += cgetCheckBoxValue($("OPT_REMOVE")) + DELIMIT2;
