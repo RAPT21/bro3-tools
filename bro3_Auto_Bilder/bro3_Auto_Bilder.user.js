@@ -2775,111 +2775,53 @@ function closeInifacBox() {
 	deleteInifacFrameHtml();
 }
 
+function _getElem(selector) {
+	if (selector.startsWith('/')) {
+		const list = $a(selector);
+		return list.length ? list[0] : null;
+	}
+	return document.getElementById(selector);
+}
+function dom_check(selector, checked) {
+	const el = _getElem(selector);
+	if (el) el.checked = checked;
+}
+function dom_checked(selector) {
+	dom_check(selector, true);
+}
+function dom_unchecked(selector) {
+	dom_check(selector, false);
+}
+function dom_setText(selector, value = '0') {
+	const el = _getElem(selector);
+	if (el) el.value = (value ?? '').toString();
+}
+
 // 資源村化オプションのチェックボックスをクリアする
 function clearWaterwheelBox(){
-	var checkbox = $a('//input[@id="OPT_1111Q1MURA"]');	checkbox[0].checked = false; // 資源村化
-	var checkbox = $a('//input[@id="OPT_1111Q2MURA"]');	checkbox[0].checked = false; // 資源村化
-	var checkbox = $a('//input[@id="OPT_S9YOUSAI"]');	checkbox[0].checked = false; // フラット遠訓
+	dom_unchecked('OPT_1111Q1MURA'); // 資源村化
+	dom_unchecked('OPT_1111Q2MURA'); // 資源村化
+	dom_unchecked('OPT_S9YOUSAI'); // フラット遠訓
 }
 
 ///LvUP対象施設設のチェックボックスをクリアする
 function clearInifacBox(isClearRemoveBox = true) {
-
-	var checkbox = $a('//input[@id="OPT_CHKBOX0"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX1"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX2"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX3"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX5"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX6"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX8"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX10"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX11"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX12"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX13"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX14"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX15"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX16"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX17"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX18"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX19"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX20"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX21"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX22"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX23"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX24"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX25"]');	checkbox[0].checked = false;
-	var checkbox = $a('//input[@id="OPT_CHKBOX26"]');	checkbox[0].checked = false;
-
-	var textbox = $a('//input[@id="OPT_CHKBOXLV0"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV2"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV6"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV10"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV11"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV12"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV13"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV14"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV15"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV16"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV17"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV18"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV19"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV20"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV21"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV22"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV23"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV24"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV25"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_CHKBOXLV26"]');	textbox[0].value = 0;
-	// 内政設定
-	var checkbox = $a('//input[@id="OPT_DOME1"]');	checkbox[0].checked = false;	// 伐採知識
-	var checkbox = $a('//input[@id="OPT_DOME2"]');	checkbox[0].checked = false;	// 伐採技術
-	var checkbox = $a('//input[@id="OPT_DOME3"]');	checkbox[0].checked = false;	// 弓兵増強
-	var checkbox = $a('//input[@id="OPT_DOME4"]');	checkbox[0].checked = false;	// 石切知識
-	var checkbox = $a('//input[@id="OPT_DOME5"]');	checkbox[0].checked = false;	// 石切技術
-	var checkbox = $a('//input[@id="OPT_DOME6"]');	checkbox[0].checked = false;	// 槍兵増強
-	var checkbox = $a('//input[@id="OPT_DOME7"]');	checkbox[0].checked = false;	// 製鉄知識
-	var checkbox = $a('//input[@id="OPT_DOME8"]');	checkbox[0].checked = false;	// 製鉄技術
-	var checkbox = $a('//input[@id="OPT_DOME9"]');	checkbox[0].checked = false;	// 騎兵増強
-	var checkbox = $a('//input[@id="OPT_DOME10"]'); checkbox[0].checked = false;	// 食糧知識
-	var checkbox = $a('//input[@id="OPT_DOME11"]'); checkbox[0].checked = false;	// 食糧技術
-	var checkbox = $a('//input[@id="OPT_DOME12"]'); checkbox[0].checked = false;	// 農林知識
-	var checkbox = $a('//input[@id="OPT_DOME13"]'); checkbox[0].checked = false;	// 農林技術
-	var checkbox = $a('//input[@id="OPT_DOME14"]'); checkbox[0].checked = false;	// 加工知識
-	var checkbox = $a('//input[@id="OPT_DOME15"]'); checkbox[0].checked = false;	// 加工技術
-	var checkbox = $a('//input[@id="OPT_DOME16"]'); checkbox[0].checked = false;	// 富国
-	var checkbox = $a('//input[@id="OPT_DOME17"]'); checkbox[0].checked = false;	// 富国論
-	var checkbox = $a('//input[@id="OPT_DOME18"]'); checkbox[0].checked = false;	// 富国強兵
-	var checkbox = $a('//input[@id="OPT_DOME19"]'); checkbox[0].checked = false;	// 豊穣
-	var checkbox = $a('//input[@id="OPT_DOME20"]'); checkbox[0].checked = false;	// 美玉歌舞
-	var checkbox = $a('//input[@id="OPT_DOME21"]'); checkbox[0].checked = false;	// 恵風
-	var checkbox = $a('//input[@id="OPT_DOME22"]'); checkbox[0].checked = false;	// 人選眼力
-	var checkbox = $a('//input[@id="OPT_DOME23"]'); checkbox[0].checked = false;	// 呉の治世
-	var checkbox = $a('//input[@id="OPT_DOME24"]'); checkbox[0].checked = false;	// 王佐の才
-	var checkbox = $a('//input[@id="OPT_DOME37"]'); checkbox[0].checked = false;	// 豊潤祈祷
-	var checkbox = $a('//input[@id="OPT_DOME38"]'); checkbox[0].checked = false;	// 食糧革命
-	var checkbox = $a('//input[@id="OPT_DOME39"]'); checkbox[0].checked = false;	// 陳留王政
+	for (let i = 0; i <= 26; i++) {
+		dom_unchecked('OPT_CHKBOX' + i);
+		dom_setText('OPT_CHKBOXLV' + i, 0);
+	}
 	// 糧村オプション
-	var checkbox = $a('//input[@id="OPT_KATEMURA"]');	checkbox[0].checked = false; // 糧村化
-	var textbox  = $a('//input[@id="OPT_SOUKO_MAX"]');	textbox[0].value = 0;
-	var checkbox = $a('//input[@id="OPT_SOUKO_DAISOUKO"]');	checkbox[0].checked = false;
+	dom_unchecked('OPT_KATEMURA'); // 糧村化
+	dom_setText('OPT_SOUKO_MAX', 0);
+	dom_unchecked('OPT_SOUKO_DAISOUKO');
 	// 宿舎オプション
-	var checkbox = $a('//input[@id="OPT_SHUKUSHA"]');	checkbox[0].checked = false; // 宿舎
-	var checkbox = $a('//input[@id="OPT_DAISHUKUSHA"]');checkbox[0].checked = false; // 大宿舎
+	dom_unchecked('OPT_SHUKUSHA'); // 宿舎
+	dom_unchecked('OPT_DAISHUKUSHA'); // 大宿舎
 	clearWaterwheelBox(); // 資源村オプション
 	// 自動造兵
-	var checkbox = $a('//input[@id="OPT_BLD_SOL"]');	checkbox[0].checked = false;
+	dom_unchecked('OPT_BLD_SOL');
 	// 自動武器・防具強化
-	var checkbox = $a('//input[@id="OPT_BKBG_CHK"]');	checkbox[0].checked = false;
+	dom_unchecked('OPT_BKBG_CHK');
 	if (isClearRemoveBox) {
 		// 自動削除 2015.05.10
 		clearRemoveBox();
@@ -2888,74 +2830,74 @@ function clearInifacBox(isClearRemoveBox = true) {
 
 // 自動削除 2015.05.10
 function clearRemoveBox(){
-	var checkbox = $a('//input[@id="OPT_REMOVE"]'); 	checkbox[0].checked = false;
+	dom_unchecked('OPT_REMOVE');
 
 	for(var i=0; i<=26; i++){
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX'+i+'"]');  if(checkbox.length != 0) checkbox[0].checked = false;
-	var textbox  = $a('//input[@id="OPT_RM_CHKBOXLV'+i+'"]'); if(textbox.length != 0) textbox[0].value = 0;
+		dom_unchecked('OPT_RM_CHKBOX' + i);
+		dom_setText('OPT_RM_CHKBOXLV' + i);
 	}
 }
 
 function InitPreset_01(){	// 衝車研究まで
 	clearInifacBox();
 
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = true; 		// 鍛冶場
-	var checkbox = $a('//input[@id="OPT_CHKBOX8"]');	checkbox[0].checked = true; 		// 防具工場
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = true; 		// 練兵所
-	var checkbox = $a('//input[@id="OPT_CHKBOX14"]');	checkbox[0].checked = false;		// 兵器工房
-	var checkbox = $a('//input[@id="OPT_CHKBOX19"]');	checkbox[0].checked = true; 		// 研究所
+	dom_checked('OPT_CHKBOX7'); 		// 鍛冶場
+	dom_checked('OPT_CHKBOX8'); 		// 防具工場
+	dom_checked('OPT_CHKBOX9'); 		// 練兵所
+	dom_unchecked('OPT_CHKBOX14');		// 兵器工房
+	dom_checked('OPT_CHKBOX19'); 		// 研究所
 
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV7"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV8"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV9"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV14"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV19"]');	 textbox[0].value = "5";
+	dom_setText('OPT_CHKBOXLV7', 3);
+	dom_setText('OPT_CHKBOXLV8', 3);
+	dom_setText('OPT_CHKBOXLV9', 3);
+	dom_setText('OPT_CHKBOXLV14', 5);
+	dom_setText('OPT_CHKBOXLV19', 5);
 }
 
 function InitPreset_02(){	// 訓練所まで
 	clearInifacBox();
 
-	var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = true;		// 畑
-	var checkbox = $a('//input[@id="OPT_CHKBOX5"]');	checkbox[0].checked = true;		// 倉庫
-	var checkbox = $a('//input[@id="OPT_CHKBOX6"]');	checkbox[0].checked = true; 		// 銅雀台
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = true; 		// 鍛冶場
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = true; 		// 練兵所
-	var checkbox = $a('//input[@id="OPT_CHKBOX16"]');	checkbox[0].checked = true; 		// 訓練所
+	dom_checked('OPT_CHKBOX4');		// 畑
+	dom_checked('OPT_CHKBOX5');		// 倉庫
+	dom_checked('OPT_CHKBOX6');		// 銅雀台
+	dom_checked('OPT_CHKBOX7');		// 鍛冶場
+	dom_checked('OPT_CHKBOX9');		// 練兵所
+	dom_checked('OPT_CHKBOX16'); 	// 訓練所
 
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV4"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV5"]');	 textbox[0].value = "1";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV6"]');	 textbox[0].value = "7";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV7"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV9"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV16"]');	 textbox[0].value = "5";
+	dom_setText('OPT_CHKBOXLV4', 5);
+	dom_setText('OPT_CHKBOXLV5', 1);
+	dom_setText('OPT_CHKBOXLV6', 7);
+	dom_setText('OPT_CHKBOXLV7', 5);
+	dom_setText('OPT_CHKBOXLV9', 3);
+	dom_setText('OPT_CHKBOXLV16', 5);
 }
 
 function InitPreset_03(){	// 遠征訓練所まで
 	clearInifacBox();
 
-	var checkbox = $a('//input[@id="OPT_CHKBOX4"]');	checkbox[0].checked = true;		// 畑
-	var checkbox = $a('//input[@id="OPT_CHKBOX5"]');	checkbox[0].checked = true;		// 倉庫
-	var checkbox = $a('//input[@id="OPT_CHKBOX6"]');	checkbox[0].checked = true; 		// 銅雀台
-	var checkbox = $a('//input[@id="OPT_CHKBOX7"]');	checkbox[0].checked = true; 		// 鍛冶場
-	var checkbox = $a('//input[@id="OPT_CHKBOX8"]');	checkbox[0].checked = true; 		// 防具工場
-	var checkbox = $a('//input[@id="OPT_CHKBOX9"]');	checkbox[0].checked = true; 		// 練兵所
-	var checkbox = $a('//input[@id="OPT_CHKBOX13"]');	checkbox[0].checked = true; 		// 宿舎
-	var checkbox = $a('//input[@id="OPT_CHKBOX16"]');	checkbox[0].checked = true; 		// 訓練所
-	var checkbox = $a('//input[@id="OPT_CHKBOX20"]');	checkbox[0].checked = true; 		// 大宿舎
-	var checkbox = $a('//input[@id="OPT_CHKBOX21"]');	checkbox[0].checked = true; 		// 遠征訓練所
-	var checkbox = $a('//input[@id="OPT_CHKBOX22"]');	checkbox[0].checked = true; 		// 見張り台
+	dom_checked('OPT_CHKBOX4');		// 畑
+	dom_checked('OPT_CHKBOX5');		// 倉庫
+	dom_checked('OPT_CHKBOX6');		// 銅雀台
+	dom_checked('OPT_CHKBOX7');		// 鍛冶場
+	dom_checked('OPT_CHKBOX8');		// 防具工場
+	dom_checked('OPT_CHKBOX9');		// 練兵所
+	dom_checked('OPT_CHKBOX13');	// 宿舎
+	dom_checked('OPT_CHKBOX16');	// 訓練所
+	dom_checked('OPT_CHKBOX20');	// 大宿舎
+	dom_checked('OPT_CHKBOX21');	// 遠征訓練所
+	dom_checked('OPT_CHKBOX22');	// 見張り台
 
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV4"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV5"]');	 textbox[0].value = "1";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV6"]');	 textbox[0].value = "7";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV7"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV8"]');	 textbox[0].value = "7";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV9"]');	 textbox[0].value = "3";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV13"]');	 textbox[0].value = "15";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV16"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV20"]');	 textbox[0].value = "8";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV21"]');	 textbox[0].value = "5";
-	var textbox  = $a('//input[@id="OPT_CHKBOXLV22"]');	 textbox[0].value = "8";
+	dom_setText('OPT_CHKBOXLV4', 5);
+	dom_setText('OPT_CHKBOXLV5', 1);
+	dom_setText('OPT_CHKBOXLV6', 7);
+	dom_setText('OPT_CHKBOXLV7', 5);
+	dom_setText('OPT_CHKBOXLV8', 7);
+	dom_setText('OPT_CHKBOXLV9', 3);
+	dom_setText('OPT_CHKBOXLV13', 15);
+	dom_setText('OPT_CHKBOXLV16', 5);
+	dom_setText('OPT_CHKBOXLV20', 8);
+	dom_setText('OPT_CHKBOXLV21', 5);
+	dom_setText('OPT_CHKBOXLV22', 8);
 }
 
 function InitShukushaVillage(cb){
@@ -2965,10 +2907,10 @@ function InitShukushaVillage(cb){
 	clearInifacBox();
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV5"]');	textbox[0].value = 1;	// 倉庫
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 1;	// 練兵所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV13"]');	textbox[0].value = 15;	// 宿舎
-	var checkbox= $a('//input[@id="OPT_CHKBOX13"]');	checkbox[0].checked = true;
+	dom_setText('OPT_CHKBOXLV5', 1);	// 倉庫
+	dom_setText('OPT_CHKBOXLV9', 1);	// 練兵所
+	dom_setText('OPT_CHKBOXLV13', 15);	// 宿舎
+	dom_checked('OPT_CHKBOX13');
 }
 
 function InitDaiShukushaVillage(cb){
@@ -2978,13 +2920,13 @@ function InitDaiShukushaVillage(cb){
 	clearInifacBox(false);
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV5"]');	textbox[0].value = 1;	// 倉庫
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 3;	// 練兵所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV13"]');	textbox[0].value = 15;	// 宿舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV8"]');	textbox[0].value = 7;	// 防具工場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV22"]');	textbox[0].value = 8;	// 見張り台
-	var textbox = $a('//input[@id="OPT_CHKBOXLV20"]');	textbox[0].value = 20;	// 大宿舎
-	var checkbox= $a('//input[@id="OPT_CHKBOX20"]');	checkbox[0].checked = true;
+	dom_setText('OPT_CHKBOXLV5', 1);	// 倉庫
+	dom_setText('OPT_CHKBOXLV9', 3);	// 練兵所
+	dom_setText('OPT_CHKBOXLV13', 15);	// 宿舎
+	dom_setText('OPT_CHKBOXLV8', 7);	// 防具工場
+	dom_setText('OPT_CHKBOXLV22', 8);	// 見張り台
+	dom_setText('OPT_CHKBOXLV20', 20);	// 大宿舎
+	dom_checked('OPT_CHKBOX20');
 }
 
 function InitSuishaVillage(cb){
@@ -2994,13 +2936,13 @@ function InitSuishaVillage(cb){
 	clearInifacBox();
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV0"]');	textbox[0].value = 10;	// 拠点
-	var textbox = $a('//input[@id="OPT_CHKBOXLV1"]');	textbox[0].value = 5;	// 伐採所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV2"]');	textbox[0].value = 5;	// 石切り場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV3"]');	textbox[0].value = 5;	// 製鉄所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV4"]');	textbox[0].value = 15;	// 畑
-	var textbox = $a('//input[@id="OPT_CHKBOXLV26"]');	textbox[0].value = 20;	// 大倉庫
-	var textbox = $a('//input[@id="OPT_CHKBOXLV6"]');	textbox[0].value = 10;	// 銅雀台
+	dom_setText('OPT_CHKBOXLV0', 10);	// 拠点
+	dom_setText('OPT_CHKBOXLV1', 5);	// 伐採所
+	dom_setText('OPT_CHKBOXLV2', 5);	// 石切り場
+	dom_setText('OPT_CHKBOXLV3', 5);	// 製鉄所
+	dom_setText('OPT_CHKBOXLV4', 15);	// 畑
+	dom_setText('OPT_CHKBOXLV26', 20);	// 大倉庫
+	dom_setText('OPT_CHKBOXLV6', 10);	// 銅雀台
 
 	return true;
 }
@@ -3012,23 +2954,23 @@ function InitFort(cb) {
 	clearInifacBox();
 	if (cb) cb.checked = true;
 
-	var textbox = $a('//input[@id="OPT_CHKBOXLV0"]');	textbox[0].value = 15;	// 拠点
-	var textbox = $a('//input[@id="OPT_CHKBOXLV21"]');	textbox[0].value = 20;	// 遠征訓練所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV12"]');	textbox[0].value = 15;	// 厩舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV9"]');	textbox[0].value = 10;	// 練兵所
-	var textbox = $a('//input[@id="OPT_CHKBOXLV8"]');	textbox[0].value = 10;	// 防具工場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV7"]');	textbox[0].value = 10;	// 鍛冶場
-	var textbox = $a('//input[@id="OPT_CHKBOXLV23"]');	textbox[0].value = 15;	// 斧兵舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV24"]');	textbox[0].value = 15;	// 双兵舎
-	var textbox = $a('//input[@id="OPT_CHKBOXLV25"]');	textbox[0].value = 15;	// 錐兵舎
+	dom_setText('OPT_CHKBOXLV0', 15);	// 拠点
+	dom_setText('OPT_CHKBOXLV21', 20);	// 遠征訓練所
+	dom_setText('OPT_CHKBOXLV12', 15);	// 厩舎
+	dom_setText('OPT_CHKBOXLV9', 10);	// 練兵所
+	dom_setText('OPT_CHKBOXLV8', 10);	// 防具工場
+	dom_setText('OPT_CHKBOXLV7', 10);	// 鍛冶場
+	dom_setText('OPT_CHKBOXLV23', 15);	// 斧兵舎
+	dom_setText('OPT_CHKBOXLV24', 15);	// 双兵舎
+	dom_setText('OPT_CHKBOXLV25', 15);	// 錐兵舎
 
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX5"]');	checkbox[0].checked = true;	// 倉庫
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX4"]');	checkbox[0].checked = true;	// 畑
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX6"]');	checkbox[0].checked = true;	// 銅雀台
-	var checkbox = $a('//input[@id="OPT_RM_CHKBOX7"]');	checkbox[0].checked = true;	// 鍛冶場
+	dom_checked('OPT_RM_CHKBOX5');	// 倉庫
+	dom_checked('OPT_RM_CHKBOX4');	// 畑
+	dom_checked('OPT_RM_CHKBOX6');	// 銅雀台
+	dom_checked('OPT_RM_CHKBOX7');	// 鍛冶場
 
-	var textbox = $a('//input[@id="OPT_BG_LV17"]');	textbox[0].value = 10;	// 重盾兵(防具)
-	var checkbox = $a('//input[@id="OPT_BKBG_CHK"]');	checkbox[0].checked = true;	// 自動武器・防具強化
+	dom_setText('OPT_BG_LV17', 10);	// 重盾兵(防具)
+	dom_checked('OPT_BKBG_CHK');	// 自動武器・防具強化
 
 	return true;
 }
@@ -3036,70 +2978,25 @@ function InitFort(cb) {
 // ここまで 2014.03.05 =============================================================================================================================================================
 // 残す資源量のクリア
 function clearInitRemainingRes(){
-	var textbox = $a('//input[@id="OPT_BLD_WOOD"]');  textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BLD_STONE"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BLD_IRON"]');  textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BLD_RICE"]');  textbox[0].value = 0;
+	dom_setText('OPT_BLD_WOOD');
+	dom_setText('OPT_BLD_STONE');
+	dom_setText('OPT_BLD_IRON');
+	dom_setText('OPT_BLD_RICE');
 }
 
 // 武器・防具強化レベルのクリア
 function clearInitArmsArmor(){
-
-	var textbox = $a('//input[@id="OPT_BK_LV1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV12"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV13"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV15"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV16"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV17"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV18"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV19"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BK_LV20"]'); textbox[0].value = 0;
-
-	var textbox = $a('//input[@id="OPT_BG_LV1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV10"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV11"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV12"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV13"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV15"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV16"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV17"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV18"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV19"]'); textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_BG_LV20"]'); textbox[0].value = 0;
+	for (var i = 1; i <= 21; i++) {
+		dom_setText('OPT_BK_LV' + i);
+		dom_setText('OPT_BG_LV' + i);
+	}
 }
 
 // 造兵時作成単位初期化
 function clearInitSoldier(){
-
-	var textbox = $a('//input[@id="OPT_SOL_ADD1"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD8"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD3"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD5"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD9"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD4"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD7"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD10"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD11"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD12"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD13"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD15"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD16"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD17"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD18"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD19"]');	textbox[0].value = 0;
-	var textbox = $a('//input[@id="OPT_SOL_ADD20"]');	textbox[0].value = 0;
+	for (var i = 1; i <= 21; i++) {
+		dom_setText('OPT_SOL_ADD' + i);
+	}
 }
 
 //建築対象施設表示HTML削除
