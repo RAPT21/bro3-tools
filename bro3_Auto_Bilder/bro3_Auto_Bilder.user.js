@@ -185,23 +185,10 @@ var VS_BUILD_COMP	 = 3;
 var VS_DESTROY_ING	 = 4;
 var VS_DESTROY_COMP  = 5;
 
-// @@ ADD 2011.09.28 @@
-var LOAD_ROUND_TIME_30 = 30;
-var LOAD_ROUND_TIME_40 = 40;
-var LOAD_ROUND_TIME_50 = 50;
-var LOAD_ROUND_TIME_60 = 60;
-var LOAD_ROUND_TIME_70 = 70;
-var LOAD_ROUND_TIME_80 = 80;
-var LOAD_ROUND_TIME_90 = 90;
-var LOAD_ROUND_TIME_100 = 100;
-var LOAD_ROUND_TIME_110 = 110;
-var LOAD_ROUND_TIME_120 = 120;
-var LOAD_ROUND_TIME_130 = 130;
-var LOAD_ROUND_TIME_140 = 140;
-var LOAD_ROUND_TIME_150 = 150;
-var LOAD_ROUND_TIME_160 = 160;
-var LOAD_ROUND_TIME_170 = 170;
-var LOAD_ROUND_TIME_180 = 180;
+// 巡回時間
+const MIN_ROUND_TIME	 = 30;	// 最小巡回時間(sec)
+const DEFAULT_ROUND_TIME = 180; // 最大・デフォルト巡回時間(sec)
+const ROUND_TIME_STEP	 = 10;	// 刻み幅(sec)
 
 // @@ ADD 2011.05.14 @@
 var OPT_MAX_WOOD = 0;			// 木の最大保持量
@@ -3170,24 +3157,13 @@ function addIniBilderHtml() {
 		}, true);
 	typeDiv.appendChild(selectBox);
 
-	var options = new Array(
-		new Array("30sec" , LOAD_ROUND_TIME_30),
-		new Array("40sec" , LOAD_ROUND_TIME_40),
-		new Array("50sec" , LOAD_ROUND_TIME_50),
-		new Array("60sec" , LOAD_ROUND_TIME_60),
-		new Array("70sec" , LOAD_ROUND_TIME_70),
-		new Array("80sec" , LOAD_ROUND_TIME_80),
-		new Array("90sec" , LOAD_ROUND_TIME_90),
-		new Array("100sec", LOAD_ROUND_TIME_100),
-		new Array("110sec", LOAD_ROUND_TIME_110),
-		new Array("120sec", LOAD_ROUND_TIME_120),
-		new Array("130sec", LOAD_ROUND_TIME_130),
-		new Array("140sec", LOAD_ROUND_TIME_140),
-		new Array("150sec", LOAD_ROUND_TIME_150),
-		new Array("160sec", LOAD_ROUND_TIME_160),
-		new Array("170sec", LOAD_ROUND_TIME_170),
-		new Array("180sec", LOAD_ROUND_TIME_180)
-	);
+	// 巡回時間
+	const optionLength = 1 + (DEFAULT_ROUND_TIME - MIN_ROUND_TIME) / ROUND_TIME_STEP;
+	const options = Array.from({ length: optionLength }, (_, i) => {
+		const v = MIN_ROUND_TIME + i * ROUND_TIME_STEP;
+		return [`${v}sec`, v];
+	});
+
 	for (var i = 0; i < options.length; i++) {
 		var elem = document.createElement("option");
 		elem.innerHTML = options[i][0];
