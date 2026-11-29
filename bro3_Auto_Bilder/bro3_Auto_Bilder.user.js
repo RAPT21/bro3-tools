@@ -4508,52 +4508,9 @@ function SaveInifacBox(vId){
 	strSave += cgetTextBoxValue($("OPT_RISE_KIFU_MAX")) + DELIMIT2;
 	strSave += cgetTextBoxValue($("OPT_RISE_KIFU")) + DELIMIT2; //自動内政用に修正
 
-	//自動内政用 by nottisan ここから追加
-	// ＠＠　追加　＠＠
 	strSave += cgetComboBoxValue($("OPT_ICHIBA_PA")) + DELIMIT2; //市場での変換パターンフラグ
-	try {
-		strSave += cgetCheckBoxValue($("OPT_DOME1")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME2")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME3")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME4")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME5")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME6")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME7")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME8")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME9")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME10")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME11")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME12")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME13")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME14")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME15")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME16")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME17")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME18")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME19")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME20")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME21")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME22")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME23")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME24")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME25")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME26")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME27")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME28")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME29")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME30")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME31")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME32")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME33")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME34")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME35")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME36")) + DELIMIT2; //removed @2016.12.30
-		strSave += cgetCheckBoxValue($("OPT_DOME37")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME38")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME39")) + DELIMIT2; //内政使用するかのフラグ
-		strSave += cgetCheckBoxValue($("OPT_DOME40")) + DELIMIT2; //内政使用するかのフラグ
-	} catch(e) {
-		strSave += 0 + DELIMIT2; //内政使用するかのフラグ
+	for(i=1; i<=40;i++) {
+		strSave += 0 + DELIMIT2; //(removed)内政使用するかのフラグ
 	}
 	// 施設ごとの建設レベル保存用
 	for(i=0; i<=22;i++) {
