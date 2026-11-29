@@ -4701,7 +4701,7 @@ debugLog("=== Start Load_OPT ===");
 			OPT_TO_WOOD   = 0;		// 木に変換する糧の量
 			OPT_TO_STONE  = 0;		// 石　　　 〃
 			OPT_TO_IRON   = 0;		// 鉄		〃
-			OPT_ICHIBA_PA = 0;		// 変換パターン
+			OPT_ICHIBA_PA = OPT_ICHIBA_PATS[2];	// 変換パターン
 			OPT_MAX_WOOD  = 0;		// 木の最大保持量（この量を超えたら変換しない）
 			OPT_MAX_STONE = 0;		// 石	 〃
 			OPT_MAX_IRON  = 0;		// 鉄	 〃
@@ -4781,7 +4781,7 @@ debugLog("=== Start Load_OPT ===");
 			OPT_TO_WOOD   = 0;		// 木に変換する糧の量
 			OPT_TO_STONE  = 0;		// 石　　　 〃
 			OPT_TO_IRON   = 0;		// 鉄		〃
-			OPT_ICHIBA_PA = 0;		// 変換パターン
+			OPT_ICHIBA_PA = OPT_ICHIBA_PATS[2];	// 変換パターン
 			OPT_MAX_WOOD  = 0;		// 木の最大保持量（この量を超えたら変換しない）
 			OPT_MAX_STONE = 0;		// 石	 〃
 			OPT_MAX_IRON  = 0;		// 鉄	 〃
