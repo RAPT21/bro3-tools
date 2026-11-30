@@ -25,7 +25,7 @@
 // @grant		GM.xmlhttpRequest
 // @grant		GM.log
 // @author		RAPT
-// @version		2026.11.29
+// @version		2026.11.30
 // ==/UserScript==
 
 // 配布サイト
@@ -102,33 +102,65 @@
 //				バグ修正（過去ログ削除・造兵判定・錘兵舎LVUP・市場LV降順ソート処理）
 //				自動建設・自動削除で禁衛府・重装兵舎に対応、自動武器・防具強化で天兵対応
 //				本改修に伴い設定画面のレイアウト調整
+// 2026.11.30 2026.11.29版にて高速化した影響で、一部環境で自動建設がエラーになることがあったのを修正
+//				未参照変数、不要なコメントを削除
 
-var VERSION = "2026.11.29"; 	// バージョン情報
+const VERSION = "2026.11.30"; 	// バージョン情報
 
 // load jQuery（q$にしているのは Tampermonkey 対策）
 jQuery.noConflict();
 q$ = jQuery;
 
 //*** これを変更するとダイアログのフォントスタイルが変更できます ***
-var fontstyle = "bold 10px 'ＭＳ ゴシック'";	// ダイアログの基本フォントスタイル
+const fontstyle = "bold 10px 'ＭＳ ゴシック'";	// ダイアログの基本フォントスタイル
 
-var DEBUG = false;
-var TIMER_BUG_RELOAD_INTERVAL = 30000; // 30s
+const DEBUG = false;
+const TIMER_BUG_RELOAD_INTERVAL = 30000; // 30s
 
-var OPT_BUILD_WHILE_REMOVING_VILLAGE = false; // 拠点削除中も建築するか
+const OPT_BUILD_WHILE_REMOVING_VILLAGE = false; // 拠点削除中も建築するか
 
-var SERVER_SCHEME = location.protocol + "//";
-var SERVER_NAME = location.hostname.match(/^(.*)\.3gokushi/)[1];
-var SERVER_BASE = SERVER_SCHEME + location.hostname;
+const SERVER_SCHEME = location.protocol + "//";
+const SERVER_NAME = location.hostname.match(/^(.*)\.3gokushi/)[1];
+const SERVER_BASE = SERVER_SCHEME + location.hostname;
 
 // 色設定
 
-var COLOR_FRAME = "#333333";	// 枠背景色
-var COLOR_BASE	= "#654634";	// 拠点リンク色
-var COLOR_TITLE = "#FFCC00";	// 各BOXタイトル背景色
-var COLOR_BACK	= "#FFF2BB";	// 各BOX背景色
+const COLOR_FRAME	= "#333333";	// 枠背景色
+const COLOR_BASE	= "#654634";	// 拠点リンク色
+const COLOR_TITLE	= "#FFCC00";	// 各BOXタイトル背景色
+const COLOR_BACK	= "#FFF2BB";	// 各BOX背景色
+
+// 施設ID
+const Hatake	= 215, // 畑
+	Souko		= 233, // 倉庫
+	Renpei		= 234, // 練兵所
+	Shukusha	= 242, // 宿舎
+	Kajiba		= 232, // 鍛冶場
+	Bougu		= 231, // 防具工場
+	Ichiba		= 217, // 市場
+	Suisha		= 218, // 水車
+	Heiki		= 241, // 兵器工房
+	Koujou		= 219, // 工場
+	Bassai		= 209, // 伐採所
+	Ishikiri	= 211, // 石切り場
+	Seitetsu	= 213, // 製鉄所
+	Suzume		= 216, // 銅雀台
+	Kunren		= 229, // 訓練所
+	Heisha		= 235, // 兵舎
+	YumiHeisha	= 236, // 弓兵舎
+	Kyusha		= 237, // 厩舎
+	Mihari		= 243, // 見張り台
+	Daishuku	= 244, // 大宿舎
+	Enkun		= 246, // 遠征訓練所
+	OnoHeisha	= 247, // 斧兵舎
+	SouHeisha	= 248, // 双兵舎
+	SuiHeisha	= 249, // 錘兵舎
+	DaiSouko	= 250, // 大倉庫	2020.02.05
+	JusoHeisha	= 253, // 重装兵舎	2026.11.29
+	Kineifu 	= 254; // 禁衛府	2026.11.29
 
 // 造兵用
+//									 1 1 1 1 1 1 1 1 1 1 2 2
 //				   1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
 var OPT_SOL_MAX = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 var OPT_SOL_ADD = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
@@ -136,76 +168,75 @@ var OPT_BLD_WOOD  = 0;
 var OPT_BLD_STONE = 0;
 var OPT_BLD_IRON  = 0;
 var OPT_BLD_RICE  = 0;
-var OPT_BLD_SOL = 0;
+var OPT_BLD_SOL   = 0;
 var sort_priority = [];
-var OPT_BKBG_CHK = 0;
-var make_no = [];
-				   // 兵種, 	  No, 研究済,作成可能兵数,現在の兵数,最大兵数,現兵数との差,x,y
-make_no["剣兵"] 	= ["剣兵"	 ,301,	   0,			0,		   0,		0,			0,0,0];
-make_no["槍兵"] 	= ["槍兵"	 ,303,	   0,			0,		   2,		0,			0,0,0];
-make_no["弓兵"] 	= ["弓兵"	 ,308,	   0,			0,		   3,		0,			0,0,0];
-make_no["騎兵"] 	= ["騎兵"	 ,305,	   0,			0,		   4,		0,			0,0,0];
-make_no["矛槍兵"]	= ["矛槍兵"  ,304,	   0,			0,		   9,		0,			0,0,0];
-make_no["弩兵"] 	= ["弩兵"	 ,309,	   0,			0,		  10,		0,			0,0,0];
-make_no["近衛騎兵"] = ["近衛騎兵",307,	   0,			0,		  11,		0,			0,0,0];
-make_no["斥候"] 	= ["斥候"	 ,310,	   0,			0,		   6,		0,			0,0,0];
-make_no["斥候騎兵"] = ["斥候騎兵",311,	   0,			0,		  13,		0,			0,0,0];
-make_no["衝車"] 	= ["衝車"	 ,312,	   0,			0,		   5,		0,			0,0,0];
-make_no["投石機"]	= ["投石機"  ,313,	   0,			0,		  12,		0,			0,0,0];
-make_no["大剣兵"]	= ["大剣兵"  ,315,	   0,			0,		   7,		0,			0,0,0]; 		// 2014.01.30
-make_no["盾兵"] 	= ["盾兵"	 ,316,	   0,			0,		   1,		0,			0,0,0]; 		// 2014.01.30
-make_no["重盾兵"]	= ["重盾兵"  ,317,	   0,			0,		   8,		0,			0,0,0]; 		// 2014.01.30
-make_no["戦斧兵"]	= ["戦斧兵"  ,318,	   0,			0,		  14,		0,			0,0,0]; 		// 2019.01.10
-make_no["双剣兵"]	= ["双剣兵"  ,319,	   0,			0,		  15,		0,			0,0,0]; 		// 2019.01.10
-make_no["大錘兵"]	= ["大錘兵"  ,320,	   0,			0,		  16,		0,			0,0,0]; 		// 2019.01.10
-make_no["重装槍兵"]	= ["重装槍兵",321,	   0,			0,		  17,		0,			0,0,0]; 		// 2026.11.29
-make_no["重装騎兵"]	= ["重装騎兵",322,	   0,			0,		  18,		0,			0,0,0]; 		// 2026.11.29
-make_no["重装弓兵"]	= ["重装弓兵",323,	   0,			0,		  19,		0,			0,0,0]; 		// 2026.11.29
-make_no["禁軍兵"]	= ["禁軍兵"  ,324,	   0,			0,		  20,		0,			0,0,0]; 		// 2026.11.29
+var OPT_BKBG_CHK  = 0;
 
+const make_no = {// 兵種, 	  No, 研究済,作成可能兵数,現在の兵数,最大兵数,現兵数との差,x,y
+	"剣兵"		: ["剣兵"	 ,301,	   0,			0,		   0,		0,			0,0,0],
+	"槍兵"		: ["槍兵"	 ,303,	   0,			0,		   2,		0,			0,0,0],
+	"弓兵"		: ["弓兵"	 ,308,	   0,			0,		   3,		0,			0,0,0],
+	"騎兵"		: ["騎兵"	 ,305,	   0,			0,		   4,		0,			0,0,0],
+	"矛槍兵"	: ["矛槍兵"  ,304,	   0,			0,		   9,		0,			0,0,0],
+	"弩兵"		: ["弩兵"	 ,309,	   0,			0,		  10,		0,			0,0,0],
+	"近衛騎兵"	: ["近衛騎兵",307,	   0,			0,		  11,		0,			0,0,0],
+	"斥候"		: ["斥候"	 ,310,	   0,			0,		   6,		0,			0,0,0],
+	"斥候騎兵"	: ["斥候騎兵",311,	   0,			0,		  13,		0,			0,0,0],
+	"衝車"		: ["衝車"	 ,312,	   0,			0,		   5,		0,			0,0,0],
+	"投石機"	: ["投石機"  ,313,	   0,			0,		  12,		0,			0,0,0],
+	"大剣兵"	: ["大剣兵"  ,315,	   0,			0,		   7,		0,			0,0,0], 		// 2014.01.30
+	"盾兵"		: ["盾兵"	 ,316,	   0,			0,		   1,		0,			0,0,0], 		// 2014.01.30
+	"重盾兵"	: ["重盾兵"  ,317,	   0,			0,		   8,		0,			0,0,0], 		// 2014.01.30
+	"戦斧兵"	: ["戦斧兵"  ,318,	   0,			0,		  14,		0,			0,0,0], 		// 2019.01.10
+	"双剣兵"	: ["双剣兵"  ,319,	   0,			0,		  15,		0,			0,0,0], 		// 2019.01.10
+	"大錘兵"	: ["大錘兵"  ,320,	   0,			0,		  16,		0,			0,0,0], 		// 2019.01.10
+	"重装槍兵"	: ["重装槍兵",321,	   0,			0,		  17,		0,			0,0,0], 		// 2026.11.29
+	"重装騎兵"	: ["重装騎兵",322,	   0,			0,		  18,		0,			0,0,0], 		// 2026.11.29
+	"重装弓兵"	: ["重装弓兵",323,	   0,			0,		  19,		0,			0,0,0], 		// 2026.11.29
+	"禁軍兵"	: ["禁軍兵"  ,324,	   0,			0,		  20,		0,			0,0,0] 			// 2026.11.29
+};
 
-//							   1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2
-//			 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5
-OPT_BK_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
-OPT_BG_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+//武器防具LV
+//									 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2
+//				   1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5
+const OPT_BK_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+const OPT_BG_LV = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 
 //巡回用
 var tidMain2;
-var tidMain3;
 var nextURL;
-var nextNAME;
-//寄付用
-var OPT_RISE_KIFU_MAX = 10000;	//寄付を開始する糧の量
-var OPT_RISE_KIFU = 1000;		//寄付をする糧の量
+var nextNAME; // (デバッグ用？代入はしているが未参照)
 
-//
+//軍費用
+var OPT_RISE_KIFU_MAX = 10000;	//軍費貯蓄を開始する資源の量
+var OPT_RISE_KIFU = 1000;		//軍費貯蓄する資源の単位量
+
 //市場用
 var OPT_RISE_MAX = 30000;	//市場変換開始する糧の量
-var OPT_TO_WOOD = 10000;	//木に変換する糧
+var OPT_TO_WOOD  = 10000;	//木に変換する糧
 var OPT_TO_STONE = 10000;	//石に変換する糧
-var OPT_TO_IRON = 10000;	//鉄に変換する糧
+var OPT_TO_IRON  = 10000;	//鉄に変換する糧
 
-// 拠点建設/破棄用@2016.11.23変数化
-var VS_BUILD_FAIL	 = 0;
-var VS_BUILD_RESERVE = 1;
-var VS_BUILD_ING	 = 2;
-var VS_BUILD_COMP	 = 3;
-var VS_DESTROY_ING	 = 4;
-var VS_DESTROY_COMP  = 5;
+// 拠点建設/破棄用
+const VS_BUILD_FAIL		= 0;
+const VS_BUILD_RESERVE	= 1;
+const VS_BUILD_ING		= 2;
+const VS_BUILD_COMP		= 3;
+const VS_DESTROY_ING	= 4;
+const VS_DESTROY_COMP	= 5;
 
 // 巡回時間
 const MIN_ROUND_TIME	 = 30;	// 最小巡回時間(sec)
 const DEFAULT_ROUND_TIME = 180; // 最大・デフォルト巡回時間(sec)
 const ROUND_TIME_STEP	 = 10;	// 刻み幅(sec)
 
-// @@ ADD 2011.05.14 @@
 var OPT_MAX_WOOD = 0;			// 木の最大保持量
 var OPT_MAX_STONE = 0;			// 石の最大保持量
 var OPT_MAX_IRON = 0;			// 鉄の最大保持量
-var WOOD = 101; 				//木の内部コード
-var STONE = 102;				//石の内部コード
-var IRON = 103; 				//鉄の内部コード
-var RICE = 104; 				//糧の内部コード
+const WOOD	= 101; 				//木の内部コード
+const STONE = 102;				//石の内部コード
+const IRON	= 103; 				//鉄の内部コード
+const RICE	= 104; 				//糧の内部コード
 
 //新規作成用
 var OPT_KATEMURA	= 0;	 // 自動糧村化オプション
@@ -217,56 +248,47 @@ var OPT_S9YOUSAI 	= 0;	 // フラット遠訓
 
 var OPT_REMOVE = 0; // 施設削除オプション 2015.05.10
 
-var OPT_BLD = "AC";
-var OPT_SorH = "DD";
-var OPT_MAX = 3;
-var OPT_MAXLV = 6;
 var OPT_ROUND_TIME1 = 180;	// 巡回時間(sec)
 var Reload_Flg = 0;
 var OPT_BUILD_VID;
 
 
 //グローバル変数
-var INTERVAL  = 2000;	// 負荷対策 回線速度によっては正常動作しない時があります。その際は数値を増やしてください。1秒=1000
-var HOST = location.hostname; //アクセスURLホスト
-var PGNAME = "_Auto_Bilder_5zen_v1.21_20140220"; //グリモン領域への保存時のPGの名前
-var TIMEOUT_URL ="/false/login_sessionout.php"; //タイムアウト時のURLの一部
+const INTERVAL	= 2000;	// 負荷対策 回線速度によっては正常動作しない時があります。その際は数値を増やしてください。1秒=1000
+const HOST = location.hostname; //アクセスURLホスト
+const PGNAME = "_Auto_Bilder_5zen_v1.21_20140220"; //グリモン領域への保存時のPGの名前
 var g_MD="";
 
-var SENDTFLG_TIMEOUT = 0;		//タイムアウト画面
-var SENDTFLG_LOGIN_MENU = 1;	//ログイン画面
-var SENDTFLG_LOGIN = 2; 		//ログイン中
-var d = document;
-
 // 保存データデリミタ
-var DELIMIT1 = "#$%";
-var DELIMIT2 = "&?@";
-var DELIMIT3 = "{=]";
-var DELIMIT4 = "|-/";
+const DELIMIT1 = "#$%";
+const DELIMIT2 = "&?@";
+const DELIMIT3 = "{=]";
+const DELIMIT4 = "|-/";
 
 //保存データインデックス（拠点）
-var IDX_XY = 0; //座標
-var IDX_BASE_NAME = 1; //拠点名
-var IDX_URL = 2; //拠点URL
-var IDX_ACTIONS = 3; //実行中作業
-var IDX_BASE_ID = 11; //拠点ID
+const IDX_XY = 0; //座標
+const IDX_BASE_NAME = 1; //拠点名
+const IDX_URL = 2; //拠点URL
+const IDX_ACTIONS = 3; //実行中作業
+const IDX_BASE_ID = 11; //拠点ID
 
 //保存データインデックス（実行中作業）
-var IDX2_STATUS = 0; //ステータス
-var IDX2_TIME = 1; //完了時刻
-var IDX2_TYPE = 2; //種別 C:都市画面、D:内政スキル、Fxy:施設座標
-var IDX2_ALERTED = 3; //通知済フラグ
-var IDX2_DELETE = 4; // 削除フラグ
-var IDX2_ROTATION = 5; // 巡回フラグ
-
+const IDX2_STATUS = 0; //ステータス
+const IDX2_TIME = 1; //完了時刻
+const IDX2_TYPE = 2; //種別 C:都市画面、D:内政スキル、Fxy:施設座標
+const IDX2_ALERTED = 3; //通知済フラグ
+const IDX2_DELETE = 4; // 削除フラグ
+const IDX2_ROTATION = 5; // 巡回フラグ
 
 //作業種別
-var TYPE_CONSTRUCTION = "C"; //建設
-var TYPE_MARCH = "M"; //行軍
-var TYPE_DOMESTIC = "D"; //内政
-var TYPE_FACILITY = "F"; //施設
+const TYPE_CONSTRUCTION = "C"; //建設
+const TYPE_MARCH = "M"; //行軍
+const TYPE_DOMESTIC = "D"; //内政
+const TYPE_FACILITY = "F"; //施設
 
 var OPT_CHKBOX_AVC = 0;
+
+//自動建設・自動削除
 //						拠 木 石 鉄 畑 倉 雀 武 防 練 槍 弓 騎 宿 車 市 訓 水 工 研 大 遠 見 斧 双 錘 大 禁 重
 //						点			   庫	 器 具 兵 兵 兵 兵 舎 兵 場 練 車 場 究 宿 征 張 兵 兵 兵 倉 衛 装
 //						 0	1  2  3  4	5  6  7  8	9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28
@@ -282,36 +304,38 @@ var OPT_FUC_NAME = ["拠点","伐採所","石切り場","製鉄所","畑","倉�
 					"斧兵舎","双兵舎","錘兵舎","大倉庫",
 					"禁衛府","重装兵舎"];
 
-var OPT_FNID = new Array();
-OPT_FNID["拠点"] =		 0	 ;
-OPT_FNID["伐採所"] =	 1	 ;
-OPT_FNID["石切り場"] =	 2	 ;
-OPT_FNID["製鉄所"] =	 3	 ;
-OPT_FNID["畑"] =		 4	 ;
-OPT_FNID["倉庫"] =		 5	 ;
-OPT_FNID["銅雀台"] =	 6	 ;
-OPT_FNID["鍛冶場"] =	 7	 ;
-OPT_FNID["防具工場"] =	 8	 ;
-OPT_FNID["練兵所"] =	 9	 ;
-OPT_FNID["兵舎"] =		 10	 ;
-OPT_FNID["弓兵舎"] =	 11	 ;
-OPT_FNID["厩舎"] =		 12	 ;
-OPT_FNID["宿舎"] =		 13	 ;
-OPT_FNID["兵器工房"] =	 14	 ;
-OPT_FNID["市場"] =		 15	 ;
-OPT_FNID["訓練所"] =	 16	 ;
-OPT_FNID["水車"] =		 17	 ;
-OPT_FNID["工場"] =		 18	 ;
-OPT_FNID["研究所"] =	 19	 ;
-OPT_FNID["大宿舎"] =	 20	 ;
-OPT_FNID["遠征訓練所"] = 21	 ;
-OPT_FNID["見張り台"] =	 22	 ;
-OPT_FNID["斧兵舎"] =	 23	 ;
-OPT_FNID["双兵舎"] =	 24	 ;
-OPT_FNID["錘兵舎"] =	 25	 ;
-OPT_FNID["大倉庫"] =	 26	 ;
-OPT_FNID["禁衛府"] =	 27	 ;
-OPT_FNID["重装兵舎"] =	 28	 ;
+//施設ID
+const OPT_FNID = {
+	"拠点":		0,
+	"伐採所":	1,
+	"石切り場":	2,
+	"製鉄所":	3,
+	"畑":		4,
+	"倉庫":		5,
+	"銅雀台":	6,
+	"鍛冶場":	7,
+	"防具工場":	8,
+	"練兵所":	9,
+	"兵舎":		10,
+	"弓兵舎":	11,
+	"厩舎":		12,
+	"宿舎":		13,
+	"兵器工房":	14,
+	"市場":		15,
+	"訓練所":	16,
+	"水車":		17,
+	"工場":		18,
+	"研究所":	19,
+	"大宿舎":	20,
+	"遠征訓練所": 21,
+	"見張り台":	22,
+	"斧兵舎":	23,
+	"双兵舎":	24,
+	"錘兵舎":	25,
+	"大倉庫":	26,
+	"禁衛府":	27,
+	"重装兵舎":	28
+};
 
 var OPT_SOUKO_MAX		= 0;
 var OPT_SOUKO_DAISOUKO	= 0;
@@ -323,37 +347,26 @@ var OPT_ICHIBA_PATS = ["平均的に変換","一括変換","スマート変換",
 						 //   1  2	 3	 4	 5	 6	 7	 8	 9	10
 var OPT_ICHIBA_LV_TABLE = [0,.4,.42,.44,.46,.48,.50,.52,.54,.56,.6]; // 変換料率
 
-//自動寄付用
+//自動軍費用
 var OPT_KIFU = 0;
 
-var d = document;
+const d = document;
 var $ = function(id) { return d.getElementById(id); };
-var $x = function(xp,dc) { return d.evaluate(xp, dc||d, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue; };
-var $a = function(xp,dc) { var r = d.evaluate(xp, dc||d, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null); var a=[]; for(var i=0; i<r.snapshotLength; i++){ a.push(r.snapshotItem(i)); } return a; };
-var $e = function(e,t,f) { if (!e) return; e.addEventListener(t, f, false); };
-var $v = function(key) { return d.evaluate(key, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null); };		// 2013.12.18
+const $x = function(xp,dc) { return d.evaluate(xp, dc||d, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue; };
+const $a = function(xp,dc) { var r = d.evaluate(xp, dc||d, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null); var a=[]; for(var i=0; i<r.snapshotLength; i++){ a.push(r.snapshotItem(i)); } return a; };
+const $e = function(e,t,f) { if (!e) return; e.addEventListener(t, f, false); };
 
 //LvUPリンク
-var LVUPLINK = SERVER_SCHEME+"SITE/facility/build.php?x=urlX&y=urlY&village_id=viID&ssid=ssid_val#ptop";
-var URL_SITE = "SITE";
-var URL_X = "urlX";
-var URL_Y = "urlY";
-var URL_viID = "viID";
-var URL_viSSID = "ssid_val";
+const URL_SITE = "SITE";
+const URL_X = "urlX";
+const URL_Y = "urlY";
 
 //新規作成リンク
-var CREATELINK = SERVER_SCHEME+"SITE/facility/build.php?id=fID&x=urlX&y=urlY&village_id=viID&ssid=ssid_val";
-var URL_fID 	= "fID"; //建物のID
-var HATAKE		= 215;
-var SOUKO		= 233;
-var DAISOUKO	= 250;
+const URL_fID 	= "fID"; //建物のID
 
-var FACLINK = SERVER_SCHEME+"SITE/facility/facility.php?x=urlX&y=urlY";
-// 2012.04.10
-var LANDLINK = SERVER_SCHEME+"SITE/land.php?x=urlX&y=urlY";
-var SETTLELINK = SERVER_SCHEME+"SITE/facility/select_type.php?x=urlX&y=urlY&mode=build&type=fID";
-
-var isMixi = true;
+const FACLINK = SERVER_SCHEME+"SITE/facility/facility.php?x=urlX&y=urlY";
+const LANDLINK = SERVER_SCHEME+"SITE/land.php?x=urlX&y=urlY";
+const SETTLELINK = SERVER_SCHEME+"SITE/facility/select_type.php?x=urlX&y=urlY&mode=build&type=fID";
 
 // 屯田機能用
 var URL_PARAM = {};
@@ -763,12 +776,8 @@ function checkVillageLength() {
 debugLog("=== Start checkVillageLengthDiff ===");
 
 		var villages = loadVillages(HOST+PGNAME);
-//		var villageLength = document.evaluate('//div[@id="lodgment"]/div/ul/li', document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null); //拠点数
-
-		// 2012.04.25 本鯖対応
 		var villageLength = $a('//ul/li/a[contains(@href,"/village_change.php?village_id")]').length + 1; //拠点数
 
-		//if (villages.length != villageLength.snapshotLength) {
 		if (villages.length != villageLength) {
 			setTimeout(function(){
 				GM_xmlhttpRequest({
@@ -2048,20 +2057,20 @@ debugLog("=== Start setVillageFacility ===");
 			}
 			if(tmp > 0){ //それでも平地が余っていれば
 				if(Chek_Sigen(new lv_sort("畑",0,"")) != 1){			// 資源チェック
-					createFacility(HATAKE, area_all);					// 畑を建てる
+					createFacility(Hatake, area_all);					// 畑を建てる
 					Reload_Flg = 0;
 					return;
 				};
 			} else if(souko < OPT_SOUKO_MAX){							// 倉庫が建てられる平地があれば
 				if(OPT_SOUKO_DAISOUKO) {
 					if(Chek_Sigen(new lv_sort("大倉庫",0,"")) != 1){	// 資源チェック
-						createFacility(DAISOUKO, area_all);				// 大倉庫を建てる
+						createFacility(DaiSouko, area_all);				// 大倉庫を建てる
 						Reload_Flg = 0;
 						return;
 					}
 				} else {
 					if(Chek_Sigen(new lv_sort("倉庫",0,"")) != 1){		// 資源チェック
-						createFacility(SOUKO, area_all);				// 倉庫を建てる
+						createFacility(Souko, area_all);				// 倉庫を建てる
 						Reload_Flg = 0;
 						return;
 					}
@@ -2277,34 +2286,6 @@ function createFacility(f, area){
 		}
 	}
 }
-
-var Hatake		= 215, // 畑
-	Souko		= 233, // 倉庫
-	Renpei		= 234, // 練兵所
-	Shukusha	= 242, // 宿舎
-	Kajiba		= 232, // 鍛冶場
-	Bougu		= 231, // 防具工場
-	Ichiba		= 217, // 市場
-	Suisha		= 218, // 水車
-	Heiki		= 241, // 兵器工房
-	Koujou		= 219, // 工場
-	Bassai		= 209, // 伐採所
-	Ishikiri	= 211, // 石切り場
-	Seitetsu	= 213, // 製鉄所
-	Suzume		= 216, // 銅雀台
-	Kunren		= 229, // 訓練所
-	Heisha		= 235, // 兵舎
-	YumiHeisha	= 236, // 弓兵舎
-	Kyusha		= 237, // 厩舎
-	Mihari		= 243, // 見張り台
-	Daishuku	= 244, // 大宿舎
-	Enkun		= 246, // 遠征訓練所
-	OnoHeisha	= 247, // 斧兵舎
-	SouHeisha	= 248, // 双兵舎
-	SuiHeisha	= 249, // 錘兵舎
-	DaiSouko	= 250; // 大倉庫	2020.02.05
-	JusoHeisha	= 253, // 重装兵舎	2026.11.29
-	Kineifu 	= 254; // 禁衛府	2026.11.29
 
 function isExistFacility(area, name) {
 	var isExisted = false;
@@ -2829,7 +2810,6 @@ function addOpenLinkHtml() {
 	if (sidebar.snapshotLength == 0){
 		sidebar = d.evaluate('//*[@class="xy"]',d, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
 		if (sidebar.snapshotLength == 0) return;
-		isMixi = false;
 	}
 
 	//自動移動リンク
@@ -2879,7 +2859,6 @@ function deleteIniBilderFrameHtml() {
 //LvUP対象施設設定画面を開く
 function openInifacBox(vId) {
 	if (tidMain2 != undefined) { clearInterval(tidMain2); }
-	if (tidMain3 != undefined) { clearInterval(tidMain3); }
 	closeInifacBox();
 	addInifacHtml(vId);
 }
@@ -3129,12 +3108,11 @@ function deleteInifacFrameHtml() {
 //ステイタス取得HTML追加
 function addIniBilderHtml() {
 
-// add 2011.09.27 設定画面移動
+	// 設定画面移動
 	var popupLeft = GM_getValue(location.hostname + PGNAME + "_popup_left", 150);
 	var popupTop = GM_getValue(location.hostname + PGNAME + "_popup_top", 150);
 	if (popupLeft < 0) popupLeft = 0;
 	if (popupTop < 0) popupTop = 0;
-// end
 
 	// 表示コンテナ作成
 	var ABContainer = d.createElement("div");
@@ -4229,8 +4207,6 @@ function addInifacHtml(vId) {
 		tr911.appendChild(td919);
 		tr911.appendChild(td920);
 
-//	ABfacContainer.appendChild(Blacksmith_Box);
-
 	ccreateText(td911, "dummy", "　", 0 );
 	ccreateText(td912, "dummy", "槍兵", 0 );
 	ccreateText(td913, "dummy", "弓兵", 0 );
@@ -4523,10 +4499,10 @@ function SaveInifacBox(vId){
 	strSave += cgetCheckBoxValue($("OPT_KATEMURA")) + DELIMIT2;
 	strSave += cgetTextBoxValue($("OPT_SOUKO_MAX")) + DELIMIT2;
 
-	//自動寄付用
-	strSave += cgetCheckBoxValue($("OPT_KIFU")) + DELIMIT2; //寄付するかどうかのフラグ
+	//自動軍費用
+	strSave += cgetCheckBoxValue($("OPT_KIFU")) + DELIMIT2; //軍費貯蓄するかどうかのフラグ
 	strSave += cgetTextBoxValue($("OPT_RISE_KIFU_MAX")) + DELIMIT2;
-	strSave += cgetTextBoxValue($("OPT_RISE_KIFU")) + DELIMIT2; //自動内政用に修正
+	strSave += cgetTextBoxValue($("OPT_RISE_KIFU")) + DELIMIT2;
 
 	strSave += cgetComboBoxValue($("OPT_ICHIBA_PA")) + DELIMIT2; //市場での変換パターンフラグ
 	for(i=1; i<=40;i++) {
@@ -4542,15 +4518,12 @@ function SaveInifacBox(vId){
 	strSave += cgetTextBoxValue($("OPT_MAX_STONE")) + DELIMIT2;
 	strSave += cgetTextBoxValue($("OPT_MAX_IRON")) + DELIMIT2;
 
-	strSave += OPT_BLD	 + DELIMIT2;			// 建築 or ビルスク
-	strSave += OPT_SorH  + DELIMIT2;			// 畑 or 宿舎
-	strSave += cgetTextBoxValue($("OPT_MAX")) + DELIMIT2;	// 対象上限数
+	// (removed) ビルスク設定
+	strSave += 0 + DELIMIT2;	// (removed) 建築 or ビルスク
+	strSave += 0 + DELIMIT2;		// (removed) 畑 or 宿舎
+	strSave += 0 + DELIMIT2;		// (removed) 対象上限数
+	strSave += 0 + DELIMIT2;		// (removed) 対象上限LV
 
-	if (cgetTextBoxValue($("OPT_MAXLV")) < 16) {
-		strSave += cgetTextBoxValue($("OPT_MAXLV")) + DELIMIT2; // 対象上限LV
-	} else {
-		strSave += 15 + DELIMIT2;	// 対象上限LV
-	}
 	// 兵作成情報の保存
 	for (i=0;i<18;i++){
 		var opt = $("OPT_SOL_MAX" + i);
@@ -4718,13 +4691,6 @@ debugLog("=== Start Load_OPT ===");
 			OPT_MAX_STONE = forInt(shiroTemp2[98]); 	// 石	 〃
 			OPT_MAX_IRON = forInt(shiroTemp2[99]);		// 鉄	 〃
 		}
-		// ビルスク情報
-		OPT_BLD = "AC";
-		OPT_SorH = "DD";
-		OPT_MAX   = 0;
-		OPT_MAXLV = 0;
-		OPT_MAX   = 6;
-		OPT_MAXLV = 6;
 
 		// 兵作成情報
 		for (i=0;i<25;i++){ OPT_SOL_MAX[i] = 0; };
@@ -4761,7 +4727,7 @@ debugLog("=== Start Load_OPT ===");
 		OPT_KATEMURA = forInt(Temp2[28]);
 		OPT_SOUKO_MAX = forInt(Temp2[29]);
 
-		//自動寄付
+		//自動軍費
 		if(Temp2[30] == ""){return;}
 		OPT_KIFU = forInt(Temp2[30]);
 		OPT_RISE_KIFU_MAX = forInt(Temp2[31]);
@@ -4802,14 +4768,6 @@ debugLog("=== Start Load_OPT ===");
 			OPT_MAX_STONE = forInt(shiroTemp2[98]); 		// 石	 〃
 			OPT_MAX_IRON = forInt(shiroTemp2[99]);			// 鉄	 〃
 		}
-
-		// ビルスク情報
-		OPT_BLD = Temp2[100];
-		OPT_SorH = Temp2[101];
-		OPT_MAX  = Temp2[102];
-		OPT_MAXLV  = Temp2[103];
-		if (OPT_MAX == undefined) { OPT_MAX = 6; }
-		if (OPT_MAXLV == undefined || OPT_MAXLV > 15) { OPT_MAXLV = 6; }
 
 		// 兵作成情報
 		for (i=0;i<18;i++){
@@ -6241,7 +6199,7 @@ debugLog("=== Start ichibaChange ===");
 
 		// 全部上限を超えていて
 		if ( ( CHG_NOW["wood"] + CHG_NOW["stone"] + CHG_NOW["iron"] ) == 0 ) {
-			// 自動寄付も未設定の場合全部変換対象にする
+			// 自動軍費も未設定の場合全部変換対象にする
 			if ( OPT_KIFU == 0 ) {
 				CHG_NOW["wood"] = 1;
 				CHG_NOW["stone"] = 1;
@@ -7110,16 +7068,11 @@ function getMyVillage() {
 }
 
 function getMyXY() {
-	var d = document;
-	var $x = function(xp,dc) {
-		return document.evaluate(xp, dc||d, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
-	};
-
 	var gnaviorgNav = d.getElementById("gnavi");
 	if(gnaviorgNav) {
-		var nowLoc = $x('id("gnavi")//a[contains(@href,"map.php")]');
+		var nowLoc = $x('id("gnavi")//a[contains(@href,"map.php")]', document);
 	}else{
-		var nowLoc = $x('id("gNav")//a[contains(@href,"map.php")]');
+		var nowLoc = $x('id("gNav")//a[contains(@href,"map.php")]', document);
 	}
 
 	if (!nowLoc) return null;
