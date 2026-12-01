@@ -25,7 +25,7 @@
 // @grant		GM.xmlhttpRequest
 // @grant		GM.log
 // @author		RAPT
-// @version		2026.11.30
+// @version		2026.12.01
 // ==/UserScript==
 
 // 配布サイト
@@ -104,8 +104,9 @@
 //				本改修に伴い設定画面のレイアウト調整
 // 2026.11.30 2026.11.29版にて高速化した影響で、一部環境で自動建設がエラーになることがあったのを修正
 //				未参照変数、不要なコメントを削除
+// 2026.12.01 天兵導入鯖にて自動造兵できなくなっていた問題を修正（今のところ天兵は造兵不可）
 
-const VERSION = "2026.11.30"; 	// バージョン情報
+const VERSION = "2026.12.01"; 	// バージョン情報
 
 // load jQuery（q$にしているのは Tampermonkey 対策）
 jQuery.noConflict();
@@ -172,7 +173,7 @@ var OPT_BLD_SOL   = 0;
 var sort_priority = [];
 var OPT_BKBG_CHK  = 0;
 
-const make_no = {// 兵種, 	  No, 研究済,作成可能兵数,現在の兵数,最大兵数,現兵数との差,x,y
+const make_no = {// 兵種, 	  No, 研究済,作成可能兵数,現在の兵数IDX,最大兵数,現兵数との差,x,y
 	"剣兵"		: ["剣兵"	 ,301,	   0,			0,		   0,		0,			0,0,0],
 	"槍兵"		: ["槍兵"	 ,303,	   0,			0,		   2,		0,			0,0,0],
 	"弓兵"		: ["弓兵"	 ,308,	   0,			0,		   3,		0,			0,0,0],
@@ -184,16 +185,16 @@ const make_no = {// 兵種, 	  No, 研究済,作成可能兵数,現在の兵数,
 	"斥候騎兵"	: ["斥候騎兵",311,	   0,			0,		  13,		0,			0,0,0],
 	"衝車"		: ["衝車"	 ,312,	   0,			0,		   5,		0,			0,0,0],
 	"投石機"	: ["投石機"  ,313,	   0,			0,		  12,		0,			0,0,0],
-	"大剣兵"	: ["大剣兵"  ,315,	   0,			0,		   7,		0,			0,0,0], 		// 2014.01.30
-	"盾兵"		: ["盾兵"	 ,316,	   0,			0,		   1,		0,			0,0,0], 		// 2014.01.30
-	"重盾兵"	: ["重盾兵"  ,317,	   0,			0,		   8,		0,			0,0,0], 		// 2014.01.30
-	"戦斧兵"	: ["戦斧兵"  ,318,	   0,			0,		  14,		0,			0,0,0], 		// 2019.01.10
-	"双剣兵"	: ["双剣兵"  ,319,	   0,			0,		  15,		0,			0,0,0], 		// 2019.01.10
-	"大錘兵"	: ["大錘兵"  ,320,	   0,			0,		  16,		0,			0,0,0], 		// 2019.01.10
-	"重装槍兵"	: ["重装槍兵",321,	   0,			0,		  17,		0,			0,0,0], 		// 2026.11.29
-	"重装騎兵"	: ["重装騎兵",322,	   0,			0,		  18,		0,			0,0,0], 		// 2026.11.29
-	"重装弓兵"	: ["重装弓兵",323,	   0,			0,		  19,		0,			0,0,0], 		// 2026.11.29
-	"禁軍兵"	: ["禁軍兵"  ,324,	   0,			0,		  20,		0,			0,0,0] 			// 2026.11.29
+	"大剣兵"	: ["大剣兵"  ,315,	   0,			0,		   7,		0,			0,0,0],
+	"盾兵"		: ["盾兵"	 ,316,	   0,			0,		   1,		0,			0,0,0],
+	"重盾兵"	: ["重盾兵"  ,317,	   0,			0,		   8,		0,			0,0,0],
+	"戦斧兵"	: ["戦斧兵"  ,318,	   0,			0,		  21,		0,			0,0,0],
+	"双剣兵"	: ["双剣兵"  ,319,	   0,			0,		  22,		0,			0,0,0],
+	"大錘兵"	: ["大錘兵"  ,320,	   0,			0,		  23,		0,			0,0,0],
+	"重装槍兵"	: ["重装槍兵",321,	   0,			0,		  16,		0,			0,0,0],
+	"重装騎兵"	: ["重装騎兵",322,	   0,			0,		  18,		0,			0,0,0],
+	"重装弓兵"	: ["重装弓兵",323,	   0,			0,		  17,		0,			0,0,0],
+	"禁軍兵"	: ["禁軍兵"  ,324,	   0,			0,		  15,		0,			0,0,0]
 };
 
 //武器防具LV
@@ -5871,16 +5872,8 @@ function getSoldier() {
 
 debugLog("=== Start getSoldier ===");
 
-	var tables = document.evaluate('//*[@class="status village-bottom"]',document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-	var Temp = tables.snapshotItem(0).innerHTML.substring(tables.snapshotItem(0).innerHTML.lastIndexOf(" ")+1);
-	aa = Temp.split("/");
-	var now_Soldier = aa[0];
-	var max_Soldier = aa[1];
-
 	// 造兵指示がない場合はスキップ
 	if (OPT_BLD_SOL == 0) { return; }
-	var result = new Array();
-	var attackerData = new Array(17).fill(0);
 
 	var tid=setTimeout(function(){
 
@@ -5894,51 +5887,22 @@ debugLog("=== Start getSoldier ===");
 					htmldoc.innerHTML = x.responseText;
 
 				// 現存総数を合算
+				const attackerData = new Array(21).fill(0);
+
 				var tables2 = document.evaluate('//table[@class="commonTablesNoMG"]',htmldoc, null, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
 				for (var i = 0; i < tables2.snapshotLength; i++ ){
 					var htmldoc3 = tables2.snapshotItem(i);
 					var tables3 = document.evaluate('*/tr/td[@class="digit"]',htmldoc3, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-					attackerData = addSoldierCount(attackerData, tables3);
+					for (let j = 0; j < tables3.snapshotLength; j++) {
+						attackerData[j] += parseInt(tables3.snapshotItem(j).innerHTML,10);
+					}
 				}
 
 				// 作成処理
 				make_soldier(attackerData);
-
 			}
 		});
 	},0);
-}
-
-//兵士数加算 2014.03.07 盾兵・剣兵・重盾兵がある鯖ない鯖の処理分岐追加
-function addSoldierCount(total, add) {
-
-	if (total == undefined) total = new Array();
-	if (total == undefined) {
-		total = new Array(17).fill(0);
-	}
-
-	if (add.snapshotLength == 12) {
-		for (var j = 0; j < 11; j++) {
-			total[j] += parseInt(add.snapshotItem(j).innerHTML,10);
-		}
-	}
-
-	if (add.snapshotLength == 16) {
-		for (var j = 0; j <= 6; j++) {
-			total[j] += parseInt(add.snapshotItem(j).innerHTML,10);
-		}
-		for (var j = 8; j <= 14; j++) {
-			total[j-1] += parseInt(add.snapshotItem(j).innerHTML,10);
-		}
-	}
-
-	if (add.snapshotLength == 21) {
-		for (var j = 0; j <= 16; j++) {
-			total[j] += parseInt(add.snapshotItem(j).innerHTML,10);
-		}
-	}
-
-	return total;
 }
 
 function make_soldier(attackerData){
@@ -6005,14 +5969,16 @@ function make_soldier(attackerData){
 			make_loop(loop + 1);
 		} else {
 
-			MakeSoldierFlg = false; // 兵士作成フラグ
+			let MakeSoldierFlg = false; // 兵士作成フラグ
 
-			var tables = document.evaluate('//*[@class="status village-bottom"]//table//td[4]',document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-			var Temp = tables.snapshotItem(0).textContent;
-			temp0 = Temp.split("/");
-			var now_Soldier = temp0[0];
-			var max_Soldier = temp0[1];
-			var make_max = temp0[1] - temp0[0]; // 最大作成可能兵数
+			const m = q$('div[class="status village-bottom"] tr td:eq(3)').text().trim().match(/(\d+)[^\d]+(\d+)/);
+			if (!m || m.length !== 3) {
+				console.error('兵キャパ取得エラー');
+				return;
+			}
+			const now_Soldier = parseInt(m[1], 10);
+			const max_Soldier = parseInt(m[2], 10);
+			const make_max = max_Soldier - now_Soldier; // 最大作成可能兵数
 
 			// 宿舎に空きがあるか？
 			switch (make_name[loop]) {
@@ -6027,56 +5993,58 @@ function make_soldier(attackerData){
 										(OPT_SOL_ADD[15] <= make_max) && (OPT_SOL_ADD[16] <= make_max) && (OPT_SOL_ADD[17] <= make_max)){ MakeSoldierFlg = true; } break; // 剣兵・斥候・大剣兵・盾兵・重盾兵
 			}
 
-			if (MakeSoldierFlg) {
-				var tid=setTimeout(function(){
-					var mURL = FACLINK;
-					mURL = mURL.replace(URL_SITE,HOST);
-					mURL = mURL.replace(URL_X,_x);
-					mURL = mURL.replace(URL_Y,_y);
-					GM_xmlhttpRequest({
-						method:"GET",
-						url: mURL,
-						headers:{"Content-type":"text/html"},
-						overrideMimeType:'text/html; charset=utf-8',
-						onload:function(x){
-							var htmldoc = document.createElement("html");
-								htmldoc.innerHTML = x.responseText;
-
-							var makeElem = document.evaluate('//*[@id="area_timer0"]',htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-							if (makeElem.snapshotLength > 0) {
-								// 兵士は作成中
-								getTrainingSoldier(htmldoc);
-								if ( getStayMode() ) {
-									closeIniBilderBox();
-									openIniBilderBox();
-								}
-							} else {
-								var makeElem  = document.evaluate('//th[@class="mainTtl"]',htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-								for (var i = 1; i < makeElem.snapshotLength; i++ ){
-									var sol_name = makeElem.snapshotItem(i).innerHTML;
-									// 兵作成可能
-									make_no[sol_name][2] = 1;
-									// 兵作成可能数
-									make_no[sol_name][3] = parseInt(sumMaxSoldier(make_no[sol_name][1]),10);
-									// 現存合計兵数
-									make_no[sol_name][5] = attackerData[make_no[sol_name][4]];
-									// 残必要兵数
-									make_no[sol_name][6] = OPT_SOL_MAX[make_no[sol_name][1] - 300] - attackerData[make_no[sol_name][4]];
-									if (make_no[sol_name][6] < 0) {
-										make_no[sol_name][6] = 0;
-									}
-									// 座標
-									make_no[sol_name][7] = _x;
-									make_no[sol_name][8] = _y;
-								};
-							}
-							make_loop(loop + 1);
-						}
-					});
-				},1000);
-			} else {
+			if (!MakeSoldierFlg) {
 				make_loop(loop + 1);
+				return;
 			}
+
+			var tid=setTimeout(function(){
+				var mURL = FACLINK;
+				mURL = mURL.replace(URL_SITE,HOST);
+				mURL = mURL.replace(URL_X,_x);
+				mURL = mURL.replace(URL_Y,_y);
+				GM_xmlhttpRequest({
+					method:"GET",
+					url: mURL,
+					headers:{"Content-type":"text/html"},
+					overrideMimeType:'text/html; charset=utf-8',
+					onload:function(x){
+						var htmldoc = document.createElement("html");
+						htmldoc.innerHTML = x.responseText;
+
+						var makeElem = document.evaluate('//*[@id="area_timer0"]',htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+						if (makeElem.snapshotLength > 0) {
+							// 兵士は作成中
+							getTrainingSoldier(htmldoc);
+							if ( getStayMode() ) {
+								closeIniBilderBox();
+								openIniBilderBox();
+							}
+						} else {
+							var makeElem  = document.evaluate('//th[@class="mainTtl"]',htmldoc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+							for (var i = 1; i < makeElem.snapshotLength; i++ ){
+								// replaceAllが使えない環境もあるので replace(正規表現)で置換
+								const sol_name = makeElem.snapshotItem(i).innerHTML.replace(/\[基本鋭兵\]/g, '');
+								// 兵作成可能
+								make_no[sol_name][2] = 1;
+								// 兵作成可能数
+								make_no[sol_name][3] = parseInt(sumMaxSoldier(make_no[sol_name][1]),10);
+								// 現存合計兵数
+								make_no[sol_name][5] = attackerData[make_no[sol_name][4]];
+								// 残必要兵数
+								make_no[sol_name][6] = OPT_SOL_MAX[make_no[sol_name][1] - 300] - attackerData[make_no[sol_name][4]];
+								if (make_no[sol_name][6] < 0) {
+									make_no[sol_name][6] = 0;
+								}
+								// 座標
+								make_no[sol_name][7] = _x;
+								make_no[sol_name][8] = _y;
+							};
+						}
+						make_loop(loop + 1);
+					}
+				});
+			},1000);
 		}
 	};
 
@@ -6084,7 +6052,7 @@ function make_soldier(attackerData){
 
 }
 
-function sumMaxSoldier(type){
+function sumMaxSoldier(type_){
 	var SoldierCost = [
 		[	1,	 1,   1,   1],
 		[  11,	 1,  11,  61],	// 301 剣兵
@@ -6107,26 +6075,34 @@ function sumMaxSoldier(type){
 		[ 275, 775, 385,  80],	// 318 戦斧兵
 		[ 750, 390, 300,  70],	// 319 双剣兵
 		[ 370, 260, 800,  85],	// 320 大錘兵
+		[ 784,1176,	  0, 178],	// 321 重装槍兵 @兵舎
+		[	0,1140,1710, 356],	// 322 重装騎兵 @厩舎
+		[1283,	 0,	855, 311],	// 323 重装弓兵 @弓兵舎
+		[ 623,623,	623, 178],	// 324 禁軍兵 @練兵所
 	];
-	var tables = document.evaluate('//*[@class="status village-bottom"]',document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-	var Temp = tables.snapshotItem(0).innerHTML.substring(tables.snapshotItem(0).innerHTML.lastIndexOf(" ")+1);
-	temp0 = Temp.split("/");
-	var now_Soldier = temp0[0];
-	var max_Soldier = temp0[1];
-	var make_max = temp0[1] - temp0[0]; // 最大作成可能兵数
+	if (type_ >= 321) {
+		return 0; // TODO: 今のところ天兵は自動造兵対象外とする
+	}
+	const m = q$('div[class="status village-bottom"] tr td:eq(3)').text().trim().match(/(\d+)[^\d]+(\d+)/);
+	if (!m || m.length !== 3) {
+		return 0;
+	}
+	const now_Soldier = parseInt(m[1], 10);
+	const max_Soldier = parseInt(m[2], 10);
+	const make_max = max_Soldier - now_Soldier; // 最大作成可能兵数
 
-	type = type - 300;
-	var wood = parseInt( q$("#wood").val(), 10 );
-	var stone = parseInt( q$("#stone").val(), 10 );
-	var iron = parseInt( q$("#iron").val(), 10 );
-	var rice = parseInt( q$("#rice").val(), 10 );
+	const type = type_ - 300;
+	const wood = parseInt( q$("#wood").val(), 10 );
+	const stone = parseInt( q$("#stone").val(), 10 );
+	const iron = parseInt( q$("#iron").val(), 10 );
+	const rice = parseInt( q$("#rice").val(), 10 );
 
-	countWood  = parseInt((wood  - OPT_BLD_WOOD)  / SoldierCost[type][0],10);
-	countStone = parseInt((stone - OPT_BLD_STONE) / SoldierCost[type][1],10);
-	countIron  = parseInt((iron  - OPT_BLD_IRON)  / SoldierCost[type][2],10);
-	countRice  = parseInt((rice  - OPT_BLD_RICE)  / SoldierCost[type][3],10);
+	const countWood  = parseInt((wood  - OPT_BLD_WOOD)	/ SoldierCost[type][0],10);
+	const countStone = parseInt((stone - OPT_BLD_STONE) / SoldierCost[type][1],10);
+	const countIron  = parseInt((iron  - OPT_BLD_IRON)	/ SoldierCost[type][2],10);
+	const countRice  = parseInt((rice  - OPT_BLD_RICE)	/ SoldierCost[type][3],10);
 
-	var MaxSoldir = countWood;
+	let MaxSoldir = countWood;
 	if (MaxSoldir > countStone) { MaxSoldir = countStone; }
 	if (MaxSoldir > countIron)	{ MaxSoldir = countIron; }
 	if (MaxSoldir > countRice)	{ MaxSoldir = countRice; }
