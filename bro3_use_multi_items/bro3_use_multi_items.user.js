@@ -9,7 +9,7 @@
 // @require		https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js
 // @connect		3gokushi.jp
 // @author		RAPT
-// @version 	0.5
+// @version 	0.6
 // ==/UserScript==
 jQuery.noConflict();
 
@@ -28,6 +28,7 @@ jQuery.noConflict();
 //				0.3 進捗表示の調整
 // 2025.01.24	0.4	歴史書モードでも使えるように
 // 2026.01.01	0.5	BPコインをまとめて使えるように
+// 2026.12.11	0.6	TPコインをまとめて使えるように
 
 
 var SERVER_SCHEME = location.protocol + "//";
@@ -103,11 +104,11 @@ var g_aborting = false;
 	}
 
 	//----------------------------------------
-	// BPコインをまとめてつかう
+	// コインをまとめてつかう
 	// - willRequest(index: Int) リクエスト送信前コールバック
 	// - didResponse(postCount: Int, receivedCount: Int, isAllDone: Bool) 送信後コールバック
 	//----------------------------------------
-	function useAllBP(ssid, itemIdCountTable, willRequest, didResponse) {
+	function useAllCoin(ssid, itemIdCountTable, willRequest, didResponse) {
 		var keys = Object.keys(itemIdCountTable);
 		var count = keys.length;
 		if (count <= 0) {
@@ -127,7 +128,7 @@ var g_aborting = false;
 				var itemCount = itemIdCountTable[itemId];
 
 				var params = {
-					allbp_item_id: itemId,
+					allbp_item_id: itemId,	// BPもTPもこのallbp_になっている
 					allbp_item_num: itemCount,
 					ssid: ssid
 				};
@@ -309,37 +310,48 @@ var g_aborting = false;
 		});
 	}
 
-	// BPコインを全部つかう
-	($('<button />', {
-		on: {
-			click: function() {
-				var ssid = $('form[name=purchaseform] input[name=ssid]').val();
-				if (!ssid) {
-					return;
-				}
+	function makeUseCoinButton(displayItemName, itemTitleSuffix) {
+		return $('<button />', {
+			on: {
+				click: function() {
+					var ssid = $('form[name=purchaseform] input[name=ssid]').val();
+					if (!ssid) {
+						return;
+					}
 
-				var table = {};
-				$('#itemInventory li a.item_icon_switch[title$=BPコイン]').each(function(index) {
-					var q = $(this).attr('onclick').split(/,|\)/);
-					var itemId = q[2].trim();
-					var itemCount = parseInt(q[6].trim(), 10);
-					table[itemId] = (table[itemId] || 0) + itemCount;
-				});
+					var table = {};
+					$('#itemInventory li a.item_icon_switch[title$='+itemTitleSuffix+']').each(function(index) {
+						var q = $(this).attr('onclick').split(/,|\)/);
+						var itemId = q[2].trim();
+						var itemCount = parseInt(q[6].trim(), 10);
+						table[itemId] = (table[itemId] || 0) + itemCount;
+					});
 
-				var count = Object.keys(table).length;
-				if (!count) {
-					console.log('このページには利用可能なBPコインはありません。');
-					return;
+					var count = Object.keys(table).length;
+					if (!count) {
+						console.log(`このページには利用可能な${displayItemName}はありません。`);
+						return;
+					}
+					useAllCoin(ssid, table, function(index){
+						console.log(`使用中 - [${1 + index}/${count}] ${percent(1 + index, count)}%`);
+					}, function(postCount, receivedCount, isAllDone){
+						console.log(`完了 - [${receivedCount}/${postCount}] ${percent(receivedCount, postCount)}%`);
+						if (isAllDone) {
+							setTimeout(function(){
+								location.reload();
+							}, 2000);
+						}
+					});
 				}
-				useAllBP(ssid, table, function(index){
-					console.log(`使用中 - [${1 + index}/${count}] ${percent(1 + index, count)}%`);
-				}, function(postCount, receivedCount, isAllDone){
-					console.log(`完了 - [${receivedCount}/${postCount}] ${percent(receivedCount, postCount)}%`);
-					location.reload();
-				});
 			}
-		}
-	}).append('このページ内のBPコインを全部つかう')).insertAfter($('#itemInventory'));
+		}).append(`このページ内の${displayItemName}を全部つかう`)
+	}
+
+	// BP,TPコインを全部つかう
+	$('#itemInventory').after(
+		makeUseCoinButton('BPコイン', 'BPコイン'),
+		makeUseCoinButton('TPコイン', 'TP')
+	);
 
 	addPanel();
 
