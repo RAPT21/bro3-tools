@@ -4,7 +4,7 @@
 // @include		https://*.3gokushi.jp/*
 // @include		http://*.3gokushi.jp/*
 // @description	ブラウザ三国志beyondリメイク by Craford 氏 with RAPT
-// @version		1.09.55
+// @version		1.09.56
 // @updateURL	http://craford.sweet.coocan.jp/content/tool/beyond/bro3_beyond.user.js
 
 // @grant	GM_addStyle
@@ -169,6 +169,8 @@
 //						- メニューへ「デッキ＞軍議所＞編集」を追加
 //						- メニューへ「都市＞交換所＞GP交換所」を追加
 //						- メニューから「全体地図＞3D」を削除し、「全体地図＞181x181」を追加
+// 1.09.56	2026/12/29	RAPT. メンテで簡易デッキセット（デッキ：1クリックデッキセットボタン追加）が動作しなくなっていたのを修正
+//						- 簡易デッキセット有効時、拠点名が長い場合でもデッキ画面が崩れないよう対処
 
 
 //----------------------------------------------------------------------
@@ -267,7 +269,6 @@ var IMG_SRC_BASE_PATH = RESOURCE_BASE_PATH + "img/";
 var SORT_UP_ICON = IMG_SRC_BASE_PATH + "trade/icon_up.gif";
 var SORT_DOWN_ICON = IMG_SRC_BASE_PATH + "trade/icon_down.gif";
 var AJAX_REQUEST_INTERVAL = 100; // (ms)
-var g_isUseSingleSkillQuery = false; // SERVER_NAME[0] === 'e';
 
 //----------------------------------------------------------------------
 // 画面設定項目-保存フィールド名対応定数群
@@ -7062,11 +7063,7 @@ function deck_resttime_checker() {
 									deck_mode: 1,
 									action_type: action_type //"set":0, 内政:1, 使用:2
 								};
-								if (g_isUseSingleSkillQuery) {
-									params['choose_attr1_skill'] = skill_id;
-								} else {
-									params['choose_attr1_skills[]'] = skill_id;
-								}
+								params['choose_attr1_skills[]'] = skill_id;
 								params[`selected_village[${card_id}]`] = village_id;
 
 								// スキル発動後
@@ -8150,7 +8147,7 @@ function addSkillViewOnSmallCardDeck(is_draw_passive, is_draw_use_link, is_easy_
 
 			// デッキにセットできるかチェック
 			var is_active = false;
-			if (elems_l.children("div[class='set']").length == 1) {
+			if (elems_l.children("div[class^='set']").length) {
 				is_active = true;
 			}
 
@@ -8275,11 +8272,7 @@ function addSkillViewOnSmallCardDeck(is_draw_passive, is_draw_use_link, is_easy_
 											deck_mode: 1,
 											action_type: 2 //"set":0, 内政:1, 使用:2
 										};
-										if (g_isUseSingleSkillQuery) {
-											params['choose_attr1_skill'] = skill_id;
-										} else {
-											params['choose_attr1_skills[]'] = skill_id;
-										}
+										params['choose_attr1_skills[]'] = skill_id;
 										params[`selected_village[${card_id}]`] = village_id;
 
 										var _this = q$(this);
@@ -8366,11 +8359,7 @@ function addSkillViewOnSmallCardDeck(is_draw_passive, is_draw_use_link, is_easy_
 										deck_mode: 1,
 										action_type: 1 //"set":0, 内政:1, 使用:2
 									};
-									if (g_isUseSingleSkillQuery) {
-										params['choose_attr1_skill'] = skill_id;
-									} else {
-										params['choose_attr1_skills[]'] = skill_id;
-									}
+									params['choose_attr1_skills[]'] = skill_id;
 									params[`selected_village[${card_id}]`] = village_id;
 
 									var _this = q$(this);
@@ -8407,26 +8396,36 @@ function addSkillViewOnSmallCardDeck(is_draw_passive, is_draw_use_link, is_easy_
 			// 簡易デッキセットモード
 			if (g_history_mode == false && is_easy_deck_set == true) {
 				var el = cards.eq(i).children("div[class='otherDetail clearfix']");
+
+				// 挿入先（elの親である .cardStatusDetail）の横幅を直接取得して制限する
+				const cardWidth = el.closest('.cardStatusDetail').width();
+				const selectDivHTML = `<div style='display: flex; align-items: center; gap: 2px; width: ${cardWidth}px; max-width: ${cardWidth}px; box-sizing: border-box;'>`;
+
+				// select自体に「親(span)の幅100%に収める」スタイルを事前に付与する
+				const selectsHTML = selects.clone().css({
+					'width': '100%',
+					'max-width': '100%',
+					'box-sizing': 'border-box',
+					'text-overflow': 'ellipsis' // 収まらない文字を「…」で省略
+				}).prop('outerHTML');
+				const selectSpanHTML = `<span style='margin-left: 1px; font-size: 12px; flex: 1; min-width: 0;'>${selectsHTML}</span>`;
+
 				if (is_active == true) {
 					el.before(
-						"<div>" +
-							"<input type='button' id='deck_domestic_" + i + "' style='font-size: 10px;' value='内政'></input>" +
-							"<input type='button' id='deck_set_" + i + "' style='font-size: 10px;' value='配置'></input>" +
-							"<input type='button' id='deck_defense_" + i + "' style='font-size: 10px;' value='警護'></input>" +
-							"<span style='margin-left: 1px; font-size: 12px;'>" +
-								selects.prop('outerHTML') +
-							"</span>" +
+						selectDivHTML +
+							`<input type='button' id='deck_domestic_${i}' style='font-size: 10px; flex-shrink: 0;' value='内政'>` +
+							`<input type='button' id='deck_set_${i}' style='font-size: 10px; flex-shrink: 0;' value='配置'>` +
+							`<input type='button' id='deck_defense_${i}' style='font-size: 10px; flex-shrink: 0;' value='警護'>` +
+							selectSpanHTML +
 						"</div>"
 					);
 				} else {
 					el.before(
-						"<div>" +
-							"<input type='button' style='font-size: 10px;' value='内政' disabled></input>" +
-							"<input type='button' style='font-size: 10px;' value='配置' disabled></input>" +
-							"<input type='button' style='font-size: 10px;' value='警護' disabled></input>" +
-							"<span style='margin-left: 1px; font-size: 12px;'>" +
-								selects.prop('outerHTML') +
-							"</span>" +
+						selectDivHTML +
+							"<input type='button' style='font-size: 10px; flex-shrink: 0;' value='内政' disabled>" +
+							"<input type='button' style='font-size: 10px; flex-shrink: 0;' value='配置' disabled>" +
+							"<input type='button' style='font-size: 10px; flex-shrink: 0;' value='警護' disabled>" +
+							selectSpanHTML +
 						"</div>"
 					);
 				}
