@@ -4,7 +4,7 @@
 // @include		https://*.3gokushi.jp/*
 // @include		http://*.3gokushi.jp/*
 // @description	ブラウザ三国志beyondリメイク by Craford 氏 with RAPT
-// @version		1.09.55
+// @version		1.09.56
 // @updateURL	http://craford.sweet.coocan.jp/content/tool/beyond/bro3_beyond.user.js
 
 // @grant	GM_addStyle
@@ -169,6 +169,7 @@
 //						- メニューへ「デッキ＞軍議所＞編集」を追加
 //						- メニューへ「都市＞交換所＞GP交換所」を追加
 //						- メニューから「全体地図＞3D」を削除し、「全体地図＞181x181」を追加
+// 1.09.56	2026/12/29	RAPT. メンテで簡易デッキセット（デッキ：1クリックデッキセットボタン追加）が動作しなくなっていたのを修正
 
 
 //----------------------------------------------------------------------
@@ -8145,7 +8146,7 @@ function addSkillViewOnSmallCardDeck(is_draw_passive, is_draw_use_link, is_easy_
 
 			// デッキにセットできるかチェック
 			var is_active = false;
-			if (elems_l.children("div[class='set']").length == 1) {
+			if (elems_l.children("div[class^='set']").length) {
 				is_active = true;
 			}
 
